@@ -31,11 +31,11 @@ import com.madovygabor.maturimate.features.learning.presentation.TestSessionView
 import com.madovygabor.maturimate.features.learning.presentation.TestUiState
 import com.madovygabor.maturimate.features.practice.domain.PracticeCatalog
 import com.madovygabor.maturimate.features.practice.domain.PracticeRoundSource
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import com.madovygabor.maturimate.testutil.awaitCondition
+import com.madovygabor.maturimate.testutil.awaitFirst
+import com.madovygabor.maturimate.testutil.runOnMain
+import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.parameter.parametersOf
@@ -85,11 +85,12 @@ class PracticeRoundViewModelTest {
         taskQueries.insertKey(Task_key(id, 1, null, id * 10 + 1))
     }
 
-    private val content = ContentRepositoryImpl({ database }, Dispatchers.Unconfined)
+    private val dbDispatcher = testDbDispatcher()
+    private val content = ContentRepositoryImpl({ database }, dbDispatcher)
     private val userDatabase = UserDatabase(
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }
     )
-    private val progress = ProgressRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), Dispatchers.Unconfined)
+    private val progress = ProgressRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), dbDispatcher)
     private val recorder = TestRecorder(progress)
     private val catalog = PracticeCatalog(content, progress)
 
@@ -110,19 +111,17 @@ class PracticeRoundViewModelTest {
     private fun practice(topics: List<Long> = listOf(10), count: Int = 3, seed: Int = 1) =
         TestSessionViewModel(PracticeRoundSource(topics, count, "Szabad gyakorlás", catalog, content, recorder), Random(seed))
 
-    private suspend fun TestSessionViewModel.ready() = withTimeout(5_000) { state.first { it !is TestUiState.Loading } }
+    private suspend fun TestSessionViewModel.ready() = state.awaitFirst { it !is TestUiState.Loading }
 
     private val TestSessionViewModel.current get() = state.value as TestUiState.Ready
 
     private fun TestSessionViewModel.answerRight() { select("A"); check() }
     private fun TestSessionViewModel.answerWrong() { select("B"); check() }
 
-    private suspend fun settled(condition: suspend () -> Boolean) = withTimeout(5_000) { while (!condition()) yield() }
-
     private suspend fun attempts() = progress.attempts().data()
 
     @Test
-    fun theRoundHasTheAskedNumberOfTasksFromTheFinishedTopicsOnly() = runBlocking<Unit> {
+    fun theRoundHasTheAskedNumberOfTasksFromTheFinishedTopicsOnly() = runOnMain {
         repeat(10) { seed ->
             val state = practice(count = 4, seed = seed).ready()
             assertIs<TestUiState.Ready>(state)
@@ -136,7 +135,7 @@ class PracticeRoundViewModelTest {
     }
 
     @Test
-    fun aSmallPoolGivesEveryTaskOnce() = runBlocking<Unit> {
+    fun aSmallPoolGivesEveryTaskOnce() = runOnMain {
         val state = practice(count = 50).ready()
         assertIs<TestUiState.Ready>(state)
         assertEquals((200L..205L).toSet(), state.tasks.map { it.id }.toSet())
@@ -144,18 +143,18 @@ class PracticeRoundViewModelTest {
     }
 
     @Test
-    fun aSelectionWithoutFinishedTopicsHasNothingToAsk() = runBlocking<Unit> {
+    fun aSelectionWithoutFinishedTopicsHasNothingToAsk() = runOnMain {
         assertIs<TestUiState.Empty>(practice(topics = listOf(12)).ready())
         assertTrue(attempts().isEmpty(), "no attempt is started for an empty round")
     }
 
     @Test
-    fun theRoundIsAFreePracticeAttemptAndEveryAnswerIsRecorded() = runBlocking<Unit> {
+    fun theRoundIsAFreePracticeAttemptAndEveryAnswerIsRecorded() = runOnMain {
         val viewModel = practice()
         viewModel.ready()
         viewModel.answerWrong()
 
-        settled { attempts().singleOrNull()?.let { progress.answersOfAttempt(it.id).data().size == 1 } == true }
+        awaitCondition { attempts().singleOrNull()?.let { progress.answersOfAttempt(it.id).data().size == 1 } == true }
         val attempt = attempts().single()
         assertEquals(AttemptType.FREE_PRACTICE, attempt.type)
         assertEquals(null, attempt.learningUnitId)
@@ -163,7 +162,7 @@ class PracticeRoundViewModelTest {
     }
 
     @Test
-    fun theLastAnswerShowsThePracticeResultAndFinishesNoUnit() = runBlocking<Unit> {
+    fun theLastAnswerShowsThePracticeResultAndFinishesNoUnit() = runOnMain {
         // the topic test of "Alakzatok" is open; a practice round must leave it open
         progress.saveUnitProgress(UnitProgress(61, UnitProgressStatus.IN_PROGRESS, Instant.fromEpochMilliseconds(1), null)).data()
         val viewModel = practice(count = 3)
@@ -174,14 +173,14 @@ class PracticeRoundViewModelTest {
         assertIs<TestUiState.Result>(result)
         assertEquals(RoundKind.PRACTICE, result.kind)
         assertEquals(3, result.correctCount)
-        settled { attempts().single().status == AttemptStatus.FINISHED }
+        awaitCondition { attempts().single().status == AttemptStatus.FINISHED }
         assertEquals(3, attempts().single().earnedPoints)
         val units = progress.unitProgress().data().associate { it.learningUnitId to it.status }
         assertEquals(mapOf(50L to UnitProgressStatus.COMPLETED, 51L to UnitProgressStatus.COMPLETED, 61L to UnitProgressStatus.IN_PROGRESS), units)
     }
 
     @Test
-    fun closingAfterSomeAnswersFinishesTheRoundWithThoseAndShowsTheirResult() = runBlocking<Unit> {
+    fun closingAfterSomeAnswersFinishesTheRoundWithThoseAndShowsTheirResult() = runOnMain {
         val viewModel = practice(count = 5)
         viewModel.ready()
         viewModel.answerRight()
@@ -195,23 +194,23 @@ class PracticeRoundViewModelTest {
         assertEquals(RoundKind.PRACTICE, result.kind)
         assertEquals(2, result.total)
         assertEquals(1, result.correctCount)
-        settled { attempts().single().status == AttemptStatus.FINISHED }
+        awaitCondition { attempts().single().status == AttemptStatus.FINISHED }
         assertEquals(2, attempts().single().maxPoints)
         // closing the result then closes the screen
         assertTrue(viewModel.close())
     }
 
     @Test
-    fun closingBeforeAnyAnswerLeavesTheRound() = runBlocking<Unit> {
+    fun closingBeforeAnyAnswerLeavesTheRound() = runOnMain {
         val viewModel = practice()
         viewModel.ready()
 
         assertTrue(viewModel.close())
-        settled { attempts().single().status == AttemptStatus.ABANDONED }
+        awaitCondition { attempts().single().status == AttemptStatus.ABANDONED }
     }
 
     @Test
-    fun anotherRoundIsANewAttemptWithNewRandomTasks() = runBlocking<Unit> {
+    fun anotherRoundIsANewAttemptWithNewRandomTasks() = runOnMain {
         val viewModel = practice(count = 3, seed = 4)
         val first = (viewModel.ready() as TestUiState.Ready).tasks.map { it.id }
         repeat(3) { viewModel.answerRight(); viewModel.next() }
@@ -219,9 +218,9 @@ class PracticeRoundViewModelTest {
 
         viewModel.load()
         // wait for the new round itself (the old result is still there for a moment)
-        val second = withTimeout(5_000) { viewModel.state.first { it is TestUiState.Ready } as TestUiState.Ready }.tasks.map { it.id }
+        val second = (viewModel.state.awaitFirst { it is TestUiState.Ready } as TestUiState.Ready).tasks.map { it.id }
 
-        settled { attempts().size == 2 }
+        awaitCondition { attempts().size == 2 }
         assertTrue(second.all { it in 200L..205L })
         // the same random source goes on, so the next round is another draw (with this seed, another order or set)
         assertNotEquals(first, second)
@@ -241,32 +240,32 @@ class PracticeRoundViewModelTest {
     }
 
     @Test
-    fun aMistakeRoundAsksOnlyTheMistakesAndIsAMistakePracticeAttempt() = runBlocking<Unit> {
+    fun aMistakeRoundAsksOnlyTheMistakesAndIsAMistakePracticeAttempt() = runOnMain {
         testRound(200L to "B", 201L to "A", 202L to "B")
 
         val state = mistakes().ready()
         assertIs<TestUiState.Ready>(state)
         assertEquals(setOf(200L, 202L), state.tasks.map { it.id }.toSet())
         assertEquals("Hibagyakorlás", state.title)
-        settled { attempts().any { it.type == AttemptType.MISTAKE_PRACTICE } }
+        awaitCondition { attempts().any { it.type == AttemptType.MISTAKE_PRACTICE } }
     }
 
     @Test
-    fun aMistakeAnsweredRightIsNotAskedInTheNextRound() = runBlocking<Unit> {
+    fun aMistakeAnsweredRightIsNotAskedInTheNextRound() = runOnMain {
         testRound(200L to "B", 202L to "B")
         val viewModel = mistakes()
         viewModel.ready()
         // answer every mistake right
         repeat(2) { viewModel.answerRight(); viewModel.next() }
         assertIs<TestUiState.Result>(viewModel.state.value)
-        settled { attempts().single { it.type == AttemptType.MISTAKE_PRACTICE }.status == AttemptStatus.FINISHED }
+        awaitCondition { attempts().single { it.type == AttemptType.MISTAKE_PRACTICE }.status == AttemptStatus.FINISHED }
 
         viewModel.load()
-        withTimeout(5_000) { viewModel.state.first { it is TestUiState.NoMistakes } }
+        viewModel.state.awaitFirst { it is TestUiState.NoMistakes }
     }
 
     @Test
-    fun aMistakeRoundOfTheChosenTopicsAndNoMistakesAtAll() = runBlocking<Unit> {
+    fun aMistakeRoundOfTheChosenTopicsAndNoMistakesAtAll() = runOnMain {
         assertIs<TestUiState.NoMistakes>(mistakes().ready())
         testRound(200L to "B")
         assertEquals(listOf(200L), (mistakes(topics = listOf(11)).ready() as TestUiState.Ready).tasks.map { it.id })
@@ -278,7 +277,7 @@ class PracticeRoundViewModelTest {
         TestSessionViewModel(PracticeRoundSource(listOf(topic), count, "Szabad gyakorlás", catalog, content, recorder, PracticeMode.TOPIC), Random(seed))
 
     @Test
-    fun theRoundOfAWeakTopicAsksAllItsMistakesAndFillsUpWithItsOtherTasks() = runBlocking<Unit> {
+    fun theRoundOfAWeakTopicAsksAllItsMistakesAndFillsUpWithItsOtherTasks() = runOnMain {
         testRound(200L to "B", 201L to "A", 202L to "B")
 
         repeat(10) { seed ->
@@ -286,17 +285,17 @@ class PracticeRoundViewModelTest {
             assertEquals(3, ids.size)
             assertTrue(200L in ids && 202L in ids, "a mistake is missing in $ids")
         }
-        settled { attempts().count { it.type == AttemptType.FREE_PRACTICE } >= 1 }
+        awaitCondition { attempts().count { it.type == AttemptType.FREE_PRACTICE } >= 1 }
     }
 
     @Test
-    fun theRoundOfATopicNotFinishedStillAsksItsTasks() = runBlocking<Unit> {
+    fun theRoundOfATopicNotFinishedStillAsksItsTasks() = runOnMain {
         // topic 12 is not finished; its practice asks both of its tasks
         assertEquals(setOf(210L, 211L), (weakTopic(12).ready() as TestUiState.Ready).tasks.map { it.id }.toSet())
     }
 
     @Test
-    fun aReviewIsAShortRoundOfTheTopicRecordedWithTheTopic() = runBlocking<Unit> {
+    fun aReviewIsAShortRoundOfTheTopicRecordedWithTheTopic() = runOnMain {
         val viewModel = TestSessionViewModel(PracticeRoundSource(listOf(11), 5, "Átismétlés", catalog, content, recorder, PracticeMode.REVIEW), Random(1))
         val state = viewModel.ready()
         assertIs<TestUiState.Ready>(state)
@@ -304,7 +303,7 @@ class PracticeRoundViewModelTest {
         assertTrue(state.tasks.all { it.id in 200L..205L })
         repeat(5) { viewModel.answerRight(); viewModel.next() }
 
-        settled { attempts().singleOrNull()?.status == AttemptStatus.FINISHED }
+        awaitCondition { attempts().singleOrNull()?.status == AttemptStatus.FINISHED }
         val attempt = attempts().single()
         assertEquals(AttemptType.REVIEW, attempt.type)
         assertEquals(11L, attempt.topicId)
@@ -315,7 +314,7 @@ class PracticeRoundViewModelTest {
 
     // The app's own module builds the practice view-model from the parameters the screen passes.
     @Test
-    fun theAppModuleBuildsThePracticeRound() = runBlocking<Unit> {
+    fun theAppModuleBuildsThePracticeRound() = runOnMain {
         val koin = startKoin {
             allowOverride(true)
             modules(sharedModule, module {
@@ -335,7 +334,7 @@ class PracticeRoundViewModelTest {
     }
 
     @Test
-    fun closingATestAfterAnswersStillLeavesIt() = runBlocking<Unit> {
+    fun closingATestAfterAnswersStillLeavesIt() = runOnMain {
         // a test keeps its old behaviour: the close button abandons the attempt and closes at once
         val viewModel = TestSessionViewModel(51, content, recorder, Random(1))
         viewModel.ready()
@@ -343,6 +342,6 @@ class PracticeRoundViewModelTest {
 
         assertTrue(viewModel.close())
         assertIs<TestUiState.Ready>(viewModel.state.value)
-        settled { attempts().single().status == AttemptStatus.ABANDONED }
+        awaitCondition { attempts().single().status == AttemptStatus.ABANDONED }
     }
 }

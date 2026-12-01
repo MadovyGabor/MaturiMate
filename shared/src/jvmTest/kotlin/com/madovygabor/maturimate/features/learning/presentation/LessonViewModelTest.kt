@@ -20,11 +20,10 @@ import com.madovygabor.maturimate.features.learning.domain.LearningError
 import com.madovygabor.maturimate.features.learning.domain.ProgressRepository
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import com.madovygabor.maturimate.testutil.awaitFirst
+import com.madovygabor.maturimate.testutil.runOnMain
+import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.datetime.TimeZone
-import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -56,7 +55,8 @@ class LessonViewModelTest {
         learningUnitQueries.insertBlock(Page_block(60, 1, 1, "PARAGRAPH", "Szöveg."))
     }
 
-    private val content = ContentRepositoryImpl({ database }, Dispatchers.Unconfined)
+    private val dbDispatcher = testDbDispatcher()
+    private val content = ContentRepositoryImpl({ database }, dbDispatcher)
     private val saved = mutableListOf<UnitProgress>()
 
     private fun progress(existing: List<UnitProgress> = emptyList(), saveFails: Boolean = false) =
@@ -73,10 +73,10 @@ class LessonViewModelTest {
         LessonViewModel(unitId, content, progress, snackbar, now = { Instant.fromEpochMilliseconds(5_000) })
 
     private suspend fun LessonViewModel.ready() =
-        withTimeout(5_000) { state.first { it !is LessonUiState.Loading } } as LessonUiState.Ready
+        state.awaitFirst { it !is LessonUiState.Loading } as LessonUiState.Ready
 
     @Test
-    fun lessonOpensOnItsFirstPage() = runBlocking<Unit> {
+    fun lessonOpensOnItsFirstPage() = runOnMain {
         val state = viewModel().ready()
         assertEquals("Szóképek", state.title)
         assertEquals(listOf("Mi a szókép?", "Hasonlat", null), state.pages.map { it.title })
@@ -86,13 +86,13 @@ class LessonViewModelTest {
     }
 
     @Test
-    fun theLessonKnowsTheTestThatFollowsIt() = runBlocking<Unit> {
+    fun theLessonKnowsTheTestThatFollowsIt() = runOnMain {
         assertEquals(51L, viewModel(unitId = 50).ready().nextTest)
         assertNull(viewModel(unitId = 60).ready().nextTest)
     }
 
     @Test
-    fun pagingStaysInsideThePages() = runBlocking<Unit> {
+    fun pagingStaysInsideThePages() = runOnMain {
         val viewModel = viewModel()
         viewModel.ready()
 
@@ -111,11 +111,11 @@ class LessonViewModelTest {
     }
 
     @Test
-    fun pageTurnsAndTheEndGoToTheDailyGoal() = runBlocking<Unit> {
+    fun pageTurnsAndTheEndGoToTheDailyGoal() = runOnMain {
         val userDatabase = UserDatabase(
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }
         )
-        val real = ProgressRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), Dispatchers.Unconfined)
+        val real = ProgressRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), testDbDispatcher())
         var millis = 0L
         val time = { Instant.fromEpochMilliseconds(millis) }
         val tracker = StudyTracker(real, { StudySettings(1, TimeZone.UTC) }, time)
@@ -128,13 +128,13 @@ class LessonViewModelTest {
         viewModel.next()
         millis += 10_000
         viewModel.finish()
-        withTimeout(5_000) { viewModel.finished.first() }
+        viewModel.finished.awaitFirst()
 
         assertEquals(150, (tracker.today() as OperationResult.Success).data.secondsStudied)
     }
 
     @Test
-    fun readingTimeIsAtLeastAMinute() = runBlocking<Unit> {
+    fun readingTimeIsAtLeastAMinute() = runOnMain {
         val viewModel = viewModel()
         assertEquals(1, viewModel.ready().minutes)
         viewModel.next()
@@ -142,13 +142,13 @@ class LessonViewModelTest {
     }
 
     @Test
-    fun finishingSavesTheLessonAsDoneAndTellsTheScreen() = runBlocking<Unit> {
+    fun finishingSavesTheLessonAsDoneAndTellsTheScreen() = runOnMain {
         val viewModel = viewModel()
         viewModel.ready()
 
         viewModel.finish()
         // the test that follows the lesson is opened next
-        assertEquals(51L, withTimeout(5_000) { viewModel.finished.first() })
+        assertEquals(51L, viewModel.finished.awaitFirst())
 
         // opening the lesson saved it as started, finishing it as done
         assertEquals(listOf(UnitProgressStatus.IN_PROGRESS, UnitProgressStatus.COMPLETED), saved.map { it.status })
@@ -160,34 +160,34 @@ class LessonViewModelTest {
     }
 
     @Test
-    fun anEarlierStartIsKept() = runBlocking<Unit> {
+    fun anEarlierStartIsKept() = runOnMain {
         val earlier = UnitProgress(50, UnitProgressStatus.IN_PROGRESS, Instant.fromEpochMilliseconds(1_000), null)
         val viewModel = viewModel(progress = progress(existing = listOf(earlier)))
         viewModel.ready()
 
         viewModel.finish()
-        withTimeout(5_000) { viewModel.finished.first() }
+        viewModel.finished.awaitFirst()
 
         assertEquals(Instant.fromEpochMilliseconds(1_000), saved.single().startedAt)
     }
 
     @Test
-    fun aFailedSaveKeepsTheLessonOpenAndSaysSo() = runBlocking<Unit> {
+    fun aFailedSaveKeepsTheLessonOpenAndSaysSo() = runOnMain {
         val snackbar = SnackbarController()
         val viewModel = viewModel(progress = progress(saveFails = true), snackbar = snackbar)
         viewModel.ready()
 
         viewModel.finish()
-        withTimeout(5_000) { snackbar.events.first() }
+        snackbar.events.awaitFirst()
 
         assertEquals(emptyList(), saved)
         assertIs<LessonUiState.Ready>(viewModel.state.value)
     }
 
     @Test
-    fun aTestOrAnUnknownUnitIsNotALesson() = runBlocking<Unit> {
-        assertIs<LessonUiState.Failed>(withTimeout(5_000) { viewModel(unitId = 51).state.first { it !is LessonUiState.Loading } })
-        assertIs<LessonUiState.Failed>(withTimeout(5_000) { viewModel(unitId = 999).state.first { it !is LessonUiState.Loading } })
+    fun aTestOrAnUnknownUnitIsNotALesson() = runOnMain {
+        assertIs<LessonUiState.Failed>(viewModel(unitId = 51).state.awaitFirst { it !is LessonUiState.Loading })
+        assertIs<LessonUiState.Failed>(viewModel(unitId = 999).state.awaitFirst { it !is LessonUiState.Loading })
     }
 }
 

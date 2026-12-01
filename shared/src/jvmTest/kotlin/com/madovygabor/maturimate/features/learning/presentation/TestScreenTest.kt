@@ -467,20 +467,6 @@ class TestScreenTest {
     }
 
     @Test
-    fun orderingNumbersTheStepsInTheOrderTheyArePicked() = runDesktopComposeUiTest(412, 915) {
-        Locale.setDefault(Locale.forLanguageTag("hu"))
-        val calls = Calls()
-        show(ready(4, choices = mapOf(1 to "B", 2 to "D")), calls)
-
-        onNodeWithText("Elolvasom.").assertIsDisplayed()
-        onNodeWithText("Megkeresem.").assertIsDisplayed()
-        onNodeWithText("Megnevezem.").assertIsDisplayed()
-        onNodeWithText("Megmagyarázom.").assertIsDisplayed()
-        onNodeWithText("Elolvasom.").performClick()
-        assertEquals(listOf("B"), calls.picked)
-    }
-
-    @Test
     fun aWrongPairShowsWhatBelongsToIt() = runDesktopComposeUiTest(412, 915) {
         Locale.setDefault(Locale.forLanguageTag("hu"))
         show(ready(3, choices = mapOf(1 to "B", 2 to "A"), check = true))

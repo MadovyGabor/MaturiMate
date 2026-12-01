@@ -16,7 +16,7 @@ import com.madovygabor.maturimate.features.learning.domain.model.StepState
 import com.madovygabor.maturimate.features.learning.domain.model.TopicLevel
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
-import kotlinx.coroutines.Dispatchers
+import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -61,7 +61,7 @@ class LearningCourseTest {
         learningUnitQueries.insert(Learning_unit(id, topic, "PRACTICE", "Teszt $id", kind, 4, 3, 10, order, true, 0))
     }
 
-    private val content = ContentRepositoryImpl({ database }, Dispatchers.Unconfined)
+    private val content = ContentRepositoryImpl({ database }, testDbDispatcher())
 
     private fun course(vararg completed: Long, progressFails: Boolean = false, guest: Boolean = false) = LearningCourse(
         content,

@@ -27,7 +27,7 @@ suspend fun <T> Deferred<T>.awaitWithin(timeout: Duration = TEST_TIMEOUT): T = w
 suspend fun awaitCondition(
     timeout: Duration = TEST_TIMEOUT,
     pollEvery: Duration = 10.milliseconds,
-    condition: () -> Boolean,
+    condition: suspend () -> Boolean,
 ) {
     withTimeout(timeout) {
         while (!condition()) delay(pollEvery)

@@ -24,7 +24,7 @@ import com.madovygabor.maturimate.features.learning.domain.model.LearningUnit
 import com.madovygabor.maturimate.features.learning.domain.model.PracticeKind
 import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
 import com.madovygabor.maturimate.features.learning.domain.model.Track
-import kotlinx.coroutines.Dispatchers
+import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,7 +65,8 @@ class ContentRepositoryImplTest {
         learningUnitQueries.insertUnitTask(Unit_task(51, 100, 2, true))
     }
 
-    private val repository = ContentRepositoryImpl({ database }, Dispatchers.Unconfined)
+    private val dbDispatcher = testDbDispatcher()
+    private val repository = ContentRepositoryImpl({ database }, dbDispatcher)
 
     private fun <T> OperationResult<T, LearningError>.data(): T = when (this) {
         is OperationResult.Success -> data
@@ -156,7 +157,7 @@ class ContentRepositoryImplTest {
 
     @Test
     fun noInstalledContentIsReported() = runBlocking {
-        val empty = ContentRepositoryImpl(ContentDatabaseSource { null }, Dispatchers.Unconfined)
+        val empty = ContentRepositoryImpl(ContentDatabaseSource { null }, dbDispatcher)
         assertEquals(OperationResult.Error(LearningError.NO_CONTENT), empty.subjects())
     }
 }

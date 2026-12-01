@@ -22,11 +22,10 @@ import com.madovygabor.maturimate.features.learning.domain.TestRecorder
 import com.madovygabor.maturimate.features.learning.domain.model.AttemptStatus
 import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
+import com.madovygabor.maturimate.testutil.awaitCondition
+import com.madovygabor.maturimate.testutil.awaitFirst
+import com.madovygabor.maturimate.testutil.runOnMain
+import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -111,17 +110,18 @@ class TestSessionViewModelTest {
         learningUnitQueries.insert(Learning_unit(53, 10, "PRACTICE", "Üres", "MINI", 2, 3, 10, 4, true, 0))
     }
 
-    private val content = ContentRepositoryImpl({ database }, Dispatchers.Unconfined)
+    private val dbDispatcher = testDbDispatcher()
+    private val content = ContentRepositoryImpl({ database }, dbDispatcher)
     private val userDatabase = UserDatabase(
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }
     )
-    private val progress = ProgressRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), Dispatchers.Unconfined)
+    private val progress = ProgressRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), dbDispatcher)
     private val recorder = TestRecorder(progress)
 
     private fun session(unitId: Long, seed: Int = 1) = TestSessionViewModel(unitId, content, recorder, Random(seed))
 
     private suspend fun TestSessionViewModel.ready() =
-        withTimeout(5_000) { state.first { it !is TestUiState.Loading } }
+        state.awaitFirst { it !is TestUiState.Loading }
 
     private val TestSessionViewModel.current get() = state.value as TestUiState.Ready
 
@@ -150,10 +150,8 @@ class TestSessionViewModelTest {
         while (current.task.format != format) { solve(); checkAndNext() }
     }
 
-    private suspend fun settled(condition: suspend () -> Boolean) = withTimeout(5_000) { while (!condition()) yield() }
-
     @Test
-    fun roundHasTheRequiredTasksAndARandomRestInRandomOrder() = runBlocking<Unit> {
+    fun roundHasTheRequiredTasksAndARandomRestInRandomOrder() = runOnMain {
         val seenThird = mutableSetOf<Long>()
         repeat(40) { seed ->
             val state = session(50, seed).ready()
@@ -169,7 +167,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun aRoundOfAllTheRequiredTasksHasThemAll() = runBlocking<Unit> {
+    fun aRoundOfAllTheRequiredTasksHasThemAll() = runOnMain {
         val state = session(51).ready()
         assertIs<TestUiState.Ready>(state)
         assertEquals(setOf(102L, 110L, 111L, 112L), state.tasks.map { it.id }.toSet())
@@ -177,18 +175,18 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun aTestWithoutTasksIsEmpty() = runBlocking<Unit> {
+    fun aTestWithoutTasksIsEmpty() = runOnMain {
         assertIs<TestUiState.Empty>(session(53).ready())
     }
 
     @Test
-    fun aLessonOrAnUnknownUnitIsNotATest() = runBlocking<Unit> {
+    fun aLessonOrAnUnknownUnitIsNotATest() = runOnMain {
         assertIs<TestUiState.Failed>(session(52).ready())
         assertIs<TestUiState.Failed>(session(999).ready())
     }
 
     @Test
-    fun checkingNeedsAnAnswerAndThenGivesTheResult() = runBlocking<Unit> {
+    fun checkingNeedsAnAnswerAndThenGivesTheResult() = runOnMain {
         val viewModel = session(50)
         viewModel.ready()
         viewModel.advanceTo(TaskFormat.MC_SINGLE)
@@ -203,12 +201,14 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun theChosenOptionKeepsItsWhyForTheFeedback() = runBlocking<Unit> {
+    fun theChosenOptionKeepsItsWhyForTheFeedback() = runOnMain {
         val viewModel = session(50)
         viewModel.ready()
-        viewModel.advanceTo(TaskFormat.MC_SINGLE)
-        // task 100 is the multiple choice with the explained option A; the others have no explanation
-        if (viewModel.current.task.id != 100L) return@runBlocking
+        // task 100 is required in every round of test 50 and has an explained option A
+        while (viewModel.current.task.id != 100L) {
+            viewModel.solve()
+            viewModel.checkAndNext()
+        }
 
         viewModel.select("A")
         viewModel.check()
@@ -216,13 +216,13 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun aCheckedAnswerCannotBeChangedAndNextNeedsChecking() = runBlocking<Unit> {
+    fun aCheckedAnswerCannotBeChangedAndNextNeedsChecking() = runOnMain {
         val viewModel = session(50)
         viewModel.ready()
-        viewModel.advanceTo(TaskFormat.MC_SINGLE)
 
         viewModel.next()
-        assertEquals(0, viewModel.current.index.coerceAtMost(0))
+        assertEquals(0, viewModel.current.index)
+        viewModel.advanceTo(TaskFormat.MC_SINGLE)
         viewModel.solve()
         val right = viewModel.current.selected
         viewModel.check()
@@ -231,7 +231,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun nextStartsTheNextTaskFresh() = runBlocking<Unit> {
+    fun nextStartsTheNextTaskFresh() = runOnMain {
         val viewModel = session(50)
         viewModel.ready()
         viewModel.solve(); viewModel.check()
@@ -243,7 +243,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun matchingFillsTheActivePairAndMovesOn() = runBlocking<Unit> {
+    fun matchingFillsTheActivePairAndMovesOn() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         viewModel.advanceTo(TaskFormat.MATCHING)
@@ -261,7 +261,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun aPairCanBeChosenAgainAndAWrongPairIsMarked() = runBlocking<Unit> {
+    fun aPairCanBeChosenAgainAndAWrongPairIsMarked() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         viewModel.advanceTo(TaskFormat.MATCHING)
@@ -275,7 +275,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun orderingNumbersTheStepsInTheOrderTheyArePicked() = runBlocking<Unit> {
+    fun orderingNumbersTheStepsInTheOrderTheyArePicked() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         viewModel.advanceTo(TaskFormat.ORDERING)
@@ -287,7 +287,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun anOrderingStepPickedAgainGoesBackAndTheRestMoveUp() = runBlocking<Unit> {
+    fun anOrderingStepPickedAgainGoesBackAndTheRestMoveUp() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         viewModel.advanceTo(TaskFormat.ORDERING)
@@ -301,7 +301,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun wordsFillTheFirstEmptyGapAndATapOnAGapEmptiesIt() = runBlocking<Unit> {
+    fun wordsFillTheFirstEmptyGapAndATapOnAGapEmptiesIt() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         viewModel.advanceTo(TaskFormat.GAP_CHOICE)
@@ -318,7 +318,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun typedGapsAreFilledOneByOne() = runBlocking<Unit> {
+    fun typedGapsAreFilledOneByOne() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         viewModel.advanceTo(TaskFormat.GAP_FILL)
@@ -331,7 +331,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun shortAnswerIsHintedAndChecked() = runBlocking<Unit> {
+    fun shortAnswerIsHintedAndChecked() = runOnMain {
         // the third task of test 50 is the short answer in some rounds; find one
         var viewModel: TestSessionViewModel? = null
         for (seed in 0..40) {
@@ -351,7 +351,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun theEndOfTheRoundShowsHowEveryTaskWent() = runBlocking<Unit> {
+    fun theEndOfTheRoundShowsHowEveryTaskWent() = runOnMain {
         val viewModel = session(50)
         viewModel.ready()
         viewModel.solve(); viewModel.checkAndNext()          // right
@@ -371,7 +371,7 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun aRoundThatIsNotPassedDoesNotMarkTheUnitDone() = runBlocking<Unit> {
+    fun aRoundThatIsNotPassedDoesNotMarkTheUnitDone() = runOnMain {
         val viewModel = session(50)
         viewModel.ready()
         repeat(3) { viewModel.solveWrongly(); viewModel.checkAndNext() }
@@ -379,18 +379,20 @@ class TestSessionViewModelTest {
         val result = viewModel.state.value
         assertIs<TestUiState.Result>(result)
         assertFalse(result.passed)
-        settled { (progress.attemptsOfUnit(50) as OperationResult.Success).data.singleOrNull()?.status == AttemptStatus.FINISHED }
+        awaitCondition { (progress.attemptsOfUnit(50) as OperationResult.Success).data.singleOrNull()?.status == AttemptStatus.FINISHED }
         assertEquals(listOf(UnitProgressStatus.IN_PROGRESS), (progress.unitProgress() as OperationResult.Success).data.map { it.status })
     }
 
     @Test
-    fun aFinishedRoundIsRecordedAndTheUnitIsDone() = runBlocking<Unit> {
+    fun aFinishedRoundIsRecordedAndTheUnitIsDone() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         repeat(4) { viewModel.solve(); viewModel.checkAndNext() }
         assertIs<TestUiState.Result>(viewModel.state.value)
 
-        settled { progress.unitProgress().let { it is OperationResult.Success && it.data.isNotEmpty() } }
+        awaitCondition {
+            progress.unitProgress().let { it is OperationResult.Success && it.data.singleOrNull()?.status == UnitProgressStatus.COMPLETED }
+        }
 
         val attempt = (progress.attemptsOfUnit(51) as OperationResult.Success).data.single()
         assertEquals(AttemptStatus.FINISHED, attempt.status)
@@ -403,14 +405,14 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun leavingInTheMiddleAbandonsTheAttemptAndKeepsTheAnswers() = runBlocking<Unit> {
+    fun leavingInTheMiddleAbandonsTheAttemptAndKeepsTheAnswers() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         viewModel.solve(); viewModel.checkAndNext()
 
         viewModel.leave()
 
-        settled { (progress.attemptsOfUnit(51) as OperationResult.Success<List<com.madovygabor.maturimate.features.learning.domain.model.Attempt>, LearningError>).data.single().status == AttemptStatus.ABANDONED }
+        awaitCondition { (progress.attemptsOfUnit(51) as OperationResult.Success<List<com.madovygabor.maturimate.features.learning.domain.model.Attempt>, LearningError>).data.single().status == AttemptStatus.ABANDONED }
         val attempt = (progress.attemptsOfUnit(51) as OperationResult.Success).data.single()
         assertEquals(1, (progress.answersOfAttempt(attempt.id) as OperationResult.Success).data.size)
         // the unit was opened, and is not done
@@ -418,17 +420,17 @@ class TestSessionViewModelTest {
     }
 
     @Test
-    fun againStartsANewRound() = runBlocking<Unit> {
+    fun againStartsANewRound() = runOnMain {
         val viewModel = session(51)
         viewModel.ready()
         repeat(4) { viewModel.solve(); viewModel.checkAndNext() }
         assertIs<TestUiState.Result>(viewModel.state.value)
 
         viewModel.load()
-        withTimeout(5_000) { viewModel.state.first { it is TestUiState.Ready } }
+        viewModel.state.awaitFirst { it is TestUiState.Ready }
 
         assertEquals(0, viewModel.current.index)
         assertEquals(emptyList(), viewModel.current.entries)
-        settled { (progress.attemptsOfUnit(51) as OperationResult.Success).data.size == 2 }
+        awaitCondition { (progress.attemptsOfUnit(51) as OperationResult.Success).data.size == 2 }
     }
 }

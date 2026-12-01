@@ -26,10 +26,11 @@ import com.madovygabor.maturimate.features.userProfile.domain.TeachingLanguage
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
 import com.madovygabor.maturimate.features.userProfile.domain.UserRole
 import com.madovygabor.maturimate.features.userProfile.domain.UserSubject
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import com.madovygabor.maturimate.testutil.awaitCondition
+import com.madovygabor.maturimate.testutil.awaitFirst
+import com.madovygabor.maturimate.testutil.flushMain
+import com.madovygabor.maturimate.testutil.runOnMain
+import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -53,7 +54,8 @@ class LearningViewModelsTest {
         learningUnitQueries.insert(Learning_unit(51, 11, "PRACTICE", "Mini", "MINI", 2, 3, 10, 2, true, 0))
     }
 
-    private val content = ContentRepositoryImpl({ database }, Dispatchers.Unconfined)
+    private val dbDispatcher = testDbDispatcher()
+    private val content = ContentRepositoryImpl({ database }, dbDispatcher)
 
     private fun course(completed: Set<Long> = emptySet(), fails: Boolean = false) = LearningCourse(
         content,
@@ -70,25 +72,25 @@ class LearningViewModelsTest {
         val userDatabase = UserDatabase(
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }
         )
-        return UserProfileRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), Dispatchers.Unconfined).apply {
+        return UserProfileRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), testDbDispatcher()).apply {
             saveTeachingLanguage(TeachingLanguage.HU)
             saveRole(UserRole.STUDENT)
             saveSubjects(subjects.map { UserSubject(it.id, compulsory = true) })
         }
     }
 
-    private suspend fun SubjectListViewModel.loaded() = withTimeout(5_000) {
+    private suspend fun SubjectListViewModel.loaded(): SubjectListUiState {
         refresh()
-        state.first { it !is SubjectListUiState.Loading }
+        return state.awaitFirst { it !is SubjectListUiState.Loading }
     }
 
-    private suspend fun TopicViewModel.loaded() = withTimeout(5_000) {
+    private suspend fun TopicViewModel.loaded(): TopicUiState {
         refresh()
-        state.first { it !is TopicUiState.Loading }
+        return state.awaitFirst { it !is TopicUiState.Loading }
     }
 
     @Test
-    fun subjectsShowTheUsersSubjectsWithTheirProgress() = runBlocking<Unit> {
+    fun subjectsShowTheUsersSubjectsWithTheirProgress() = runOnMain {
         val repository = profileOf(CatalogSubject.ENGLISH_B2, CatalogSubject.HUNGARIAN)
         val state = SubjectListViewModel(repository, course(completed = setOf(50))).loaded()
 
@@ -101,31 +103,39 @@ class LearningViewModelsTest {
     }
 
     @Test
-    fun subjectsFailWhenTheProgressCannotBeRead() = runBlocking<Unit> {
+    fun subjectsFailWhenTheProgressCannotBeRead() = runOnMain {
         val state = SubjectListViewModel(profileOf(CatalogSubject.HUNGARIAN), course(fails = true)).loaded()
         assertIs<SubjectListUiState.Failed>(state)
     }
 
     @Test
-    fun aLaterFailedReadKeepsWhatIsShown() = runBlocking<Unit> {
+    fun aLaterFailedReadKeepsWhatIsShown() = runOnMain {
         var fails = false
+        var failedReadRan = false
         val repository = profileOf(CatalogSubject.HUNGARIAN)
         val viewModel = SubjectListViewModel(
             repository,
             LearningCourse(content, object : ProgressRepository by unsupported<ProgressRepository>() {
-                override suspend fun unitProgress(): OperationResult<List<UnitProgress>, LearningError> =
-                    if (fails) OperationResult.Error(LearningError.DATABASE_ERROR) else OperationResult.Success(emptyList())
+                override suspend fun unitProgress(): OperationResult<List<UnitProgress>, LearningError> {
+                    if (fails) {
+                        failedReadRan = true
+                        return OperationResult.Error(LearningError.DATABASE_ERROR)
+                    }
+                    return OperationResult.Success(emptyList())
+                }
             }),
         )
         assertIs<SubjectListUiState.Ready>(viewModel.loaded())
 
         fails = true
         viewModel.refresh()
+        awaitCondition { failedReadRan }
+        flushMain()
         assertIs<SubjectListUiState.Ready>(viewModel.state.value)
     }
 
     @Test
-    fun partsOfASubjectAreListed() = runBlocking<Unit> {
+    fun partsOfASubjectAreListed() = runOnMain {
         val state = TopicViewModel(course(), TopicTarget.SubjectParts(1), SnackbarController()).loaded()
 
         assertIs<TopicUiState.Ready>(state)
@@ -134,7 +144,7 @@ class LearningViewModelsTest {
     }
 
     @Test
-    fun aLeafTopicShowsItsPath() = runBlocking<Unit> {
+    fun aLeafTopicShowsItsPath() = runOnMain {
         val state = TopicViewModel(course(completed = setOf(50)), TopicTarget.Topic(11), SnackbarController()).loaded()
 
         assertIs<TopicUiState.Ready>(state)
@@ -144,17 +154,17 @@ class LearningViewModelsTest {
     }
 
     @Test
-    fun aLockedStepSaysItIsLocked() = runBlocking<Unit> {
+    fun aLockedStepSaysItIsLocked() = runOnMain {
         val snackbar = SnackbarController()
         val viewModel = TopicViewModel(course(), TopicTarget.Topic(11), snackbar)
 
         viewModel.onLockedStepClicked()
 
-        assertIs<com.madovygabor.maturimate.core.presentation.utils.UiText.StringRes>(withTimeout(5_000) { snackbar.events.first() }.message)
+        assertIs<com.madovygabor.maturimate.core.presentation.utils.UiText.StringRes>(snackbar.events.awaitFirst().message)
     }
 
     @Test
-    fun anUnknownTopicFails() = runBlocking<Unit> {
+    fun anUnknownTopicFails() = runOnMain {
         assertIs<TopicUiState.Failed>(TopicViewModel(course(), TopicTarget.Topic(999), SnackbarController()).loaded())
     }
 }

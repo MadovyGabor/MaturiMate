@@ -14,7 +14,7 @@ import com.madovygabor.maturimate.features.learning.domain.model.Streak
 import com.madovygabor.maturimate.features.learning.domain.model.TaskProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
-import kotlinx.coroutines.Dispatchers
+import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -31,7 +31,8 @@ class ProgressRepositoryImplTest {
 
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }
     private val database = UserDatabase(driver)
-    private val repository = ProgressRepositoryImpl(database, LocalUserProvider(database), Dispatchers.Unconfined)
+    private val dbDispatcher = testDbDispatcher()
+    private val repository = ProgressRepositoryImpl(database, LocalUserProvider(database), dbDispatcher)
 
     private fun at(millis: Long) = Instant.fromEpochMilliseconds(millis)
 
@@ -207,7 +208,7 @@ class ProgressRepositoryImplTest {
     fun roundIdsAreMadeByTheDeviceAndNeverCollideAcrossDevices() = runBlocking {
         fun device(name: String): ProgressRepositoryImpl {
             val other = UserDatabase(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) })
-            return ProgressRepositoryImpl(other, LocalUserProvider(other, newGuestId = { "user-1" }, newDeviceId = { name }), Dispatchers.Unconfined)
+            return ProgressRepositoryImpl(other, LocalUserProvider(other, newGuestId = { "user-1" }, newDeviceId = { name }), testDbDispatcher())
         }
         val phone = device("phone")
         val desktop = device("desktop")

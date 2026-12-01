@@ -15,7 +15,7 @@ import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
 import com.madovygabor.maturimate.features.learning.domain.model.TaskOption
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
-import kotlinx.coroutines.Dispatchers
+import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
@@ -31,7 +31,7 @@ class TestRecorderTest {
     private val database = UserDatabase(
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }
     )
-    private val progress = ProgressRepositoryImpl(database, LocalUserProvider(database), Dispatchers.Unconfined)
+    private val progress = ProgressRepositoryImpl(database, LocalUserProvider(database), testDbDispatcher())
     private var clock = 1_000L
     private val tracker = StudyTracker(progress, { StudySettings(1, TimeZone.UTC) }) { Instant.fromEpochMilliseconds(clock) }
     private val recorder = TestRecorder(progress, tracker) { Instant.fromEpochMilliseconds(clock) }
