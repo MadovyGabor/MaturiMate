@@ -78,6 +78,15 @@ class UserProfileRepositoryImpl(
             .map { it.getOrThrow() }
     }
 
+    // straight from the database, on its dispatcher: a read after a write sees that write (the shared flow may not yet)
+    override suspend fun currentProfile(): UserProfile? = withContext(dispatcher) {
+        val userId = localUser.userId()
+        queries.selectUserProfile(userId).executeAsOneOrNull()?.toDomain(
+            role = queries.selectRoles(userId).executeAsList().firstNotNullOfOrNull { UserRole.fromId(it.role_id) },
+            subjects = queries.selectSubjects(userId).executeAsList().map { it.toDomain() },
+        )
+    }
+
     private fun profileOf(userId: String): Flow<UserProfile?> = flow {
         val profileRow = queries.selectUserProfile(userId).asFlow().mapToOneOrNull(dispatcher)
         val roleRows = queries.selectRoles(userId).asFlow().mapToList(dispatcher)
@@ -128,7 +137,16 @@ class UserProfileRepositoryImpl(
         queries.insertRole(User_role(userId, role.id, now().toEpochMilliseconds()))
     }
 
-    override suspend fun saveSubjects(subjects: List<UserSubject>) = save { userId ->
+    override suspend fun saveSubjects(subjects: List<UserSubject>) = save { userId -> writeSubjects(userId, subjects) }
+
+    // one transaction: the role and its subjects together, or nothing (a failure leaves the old role and subjects)
+    override suspend fun saveRoleAndSubjects(role: UserRole, subjects: List<UserSubject>) = save { userId ->
+        queries.deleteOnboardingRoles(userId)
+        queries.insertRole(User_role(userId, role.id, now().toEpochMilliseconds()))
+        writeSubjects(userId, subjects)
+    }
+
+    private fun writeSubjects(userId: String, subjects: List<UserSubject>) {
         queries.deleteSubjects(userId)
         val addedAt = now().toEpochMilliseconds()
         // added_at keeps the order of the list

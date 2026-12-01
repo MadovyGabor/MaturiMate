@@ -8,8 +8,6 @@
     <string name="welcome_start">Začnime</string>
     <string name="welcome_have_account">Už mám účet</string>
     <string name="welcome_headline">Maturita po malých krokoch.</string>
-    <string name="welcome_point_daily">Pár minút denne</string>
-    <string name="welcome_point_offline">Aj bez internetu</string>
     <string name="onboarding_side_tagline">Krátke lekcie a precvičovanie až do maturity.</string>
 
     <!-- Onboarding: common -->
@@ -507,6 +505,7 @@
     <string name="settings_edit_school_language_desc">Zoznam predmetov sa prispôsobí vybranému vyučovaciemu jazyku.</string>
     <string name="settings_edit_subjects_title">Upraviť predmety</string>
     <string name="settings_edit_subjects_desc">Vyber si predmety a úroveň angličtiny. Tvoj doterajší pokrok zostane.</string>
+    <string name="settings_edit_subjects_desc_teacher">Označ, čo učíš. Môžeš vybrať aj viac. Tvoj doterajší pokrok zostane.</string>
     <string name="settings_subjects_saved">Predmety uložené.</string>
     <string name="settings_edit_date_title">Upraviť dátum maturity</string>
     <string name="settings_edit_date_desc">Podľa toho počítame odpočítavanie a tvoj plán.</string>
@@ -519,7 +518,6 @@
     <string name="settings_reminder_saved">Pripomienka uložená.</string>
     <string name="settings_reminder_on_saved">Pripomienka zapnutá.</string>
     <string name="settings_reminder_off_saved">Pripomienka vypnutá.</string>
-    <string name="settings_app_language_saved">Jazyk aplikácie sa zmenil.</string>
     <string name="settings_edit_name_title">Upraviť meno</string>
     <string name="settings_edit_name_desc">Týmto menom ťa oslovujeme v aplikácii.</string>
     <string name="settings_edit_password_desc">Zadaj svoje súčasné a nové heslo.</string>

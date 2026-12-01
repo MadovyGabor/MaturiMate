@@ -22,7 +22,7 @@ $templates = @(
 )
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-$branchRegex = [regex]::new('(?s)\{\{\s*if\s+eq\s+\.Data\.lang\s+"sk"\s*\}\}(.*?)\{\{\s*else\s*\}\}(.*?)\{\{\s*end\s*\}\}')
+$branchRegex = [regex]::new('(?s)\{\{\s*if\s+eq\s+\.Data\.lang\s+"hu"\s*\}\}(.*?)\{\{\s*else\s*\}\}(.*?)\{\{\s*end\s*\}\}')
 
 foreach ($name in $templates) {
     $srcPath = Join-Path $scriptDir "$name.html"
@@ -31,7 +31,8 @@ foreach ($name in $templates) {
     foreach ($lang in @("sk", "hu")) {
         $rendered = $branchRegex.Replace($raw, {
             param($m)
-            if ($lang -eq "sk") { return $m.Groups[1].Value }
+            # Hungarian only for lang = "hu"; Slovak is the else branch (also when lang is missing)
+            if ($lang -eq "hu") { return $m.Groups[1].Value }
             return $m.Groups[2].Value
         })
         $rendered = $rendered.Replace("{{ .Token }}", $SampleToken)

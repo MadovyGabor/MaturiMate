@@ -51,6 +51,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.todayIn
 import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.settings_edit_subjects_desc_teacher
 import maturimate.shared.generated.resources.common_cancel
 import maturimate.shared.generated.resources.common_set
 import maturimate.shared.generated.resources.date_days_left
@@ -131,7 +132,10 @@ fun SettingsSubjectsPage(
 
     SettingsEditScaffold(
         title = stringResource(Res.string.settings_edit_subjects_title),
-        description = stringResource(Res.string.settings_edit_subjects_desc),
+        // a teacher marks what they teach (no English level to pick); a student or learner picks subjects and the level
+        description = stringResource(
+            if (profile.role == UserRole.TEACHER) Res.string.settings_edit_subjects_desc_teacher else Res.string.settings_edit_subjects_desc,
+        ),
         onBack = onBack,
         onSave = { if (isValid) onSave(targetSubjects) },
         canSave = isValid && changed,

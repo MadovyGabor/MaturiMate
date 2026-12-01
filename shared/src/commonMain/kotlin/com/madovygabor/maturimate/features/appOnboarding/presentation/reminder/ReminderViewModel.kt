@@ -12,7 +12,6 @@ import com.madovygabor.maturimate.features.userProfile.domain.UserProfileReposit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
@@ -44,7 +43,7 @@ class ReminderViewModel(
 
     init {
         viewModelScope.launch {
-            val saved = readOrNull { repository.profile.first()?.reminderTime }
+            val saved = readOrNull { repository.currentProfile()?.reminderTime }
             if (saved != null) _state.update { it.copy(time = saved) }
         }
     }

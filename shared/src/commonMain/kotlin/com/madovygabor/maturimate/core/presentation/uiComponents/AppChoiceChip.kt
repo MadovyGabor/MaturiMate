@@ -35,7 +35,7 @@ import com.madovygabor.maturimate.core.presentation.theme.spacing
 /**
  * A short option from a small set, for example the daily goal or the English level
  * (docs/design-system/components/ChoiceChip.md). Only one chip of a group is selected. Choosing it fades the colors
- * over `duration-short`; a press shrinks it a little (`press-scale`).
+ * over `duration-short`; a press shrinks it a little (`press-scale`). A long label wraps onto more lines.
  */
 @Composable
 fun AppChoiceChip(
@@ -79,18 +79,20 @@ fun AppChoiceChip(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .padding(horizontal = spacing.space4),
+            // the vertical padding only shows on a label of two or more lines (a short one is centered in the touch height)
+            .padding(horizontal = spacing.space4, vertical = spacing.space2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.space2, Alignment.CenterHorizontally),
     ) {
         if (selected) {
             AnimatedChipCheck(labelColor, Modifier.size(layout.iconSmall))
         }
+        // a long label (an answer option of a test) wraps instead of being cut; weight keeps the check mark in view
         BasicText(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = { labelColor.value },
-            maxLines = 1,
+            modifier = Modifier.weight(1f, fill = false),
         )
     }
 }

@@ -1,5 +1,13 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -128,8 +136,9 @@ class TestScreenTest {
         val typedIn = mutableListOf<Pair<Int, String>>()
     }
 
-    private fun ComposeUiTest.show(state: TestUiState, calls: Calls = Calls()) = setContent {
+    private fun ComposeUiTest.show(state: TestUiState, calls: Calls = Calls(), fontScale: Float = 1f) = setContent {
         AppTheme {
+          CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
             TestContent(
                 state = state,
                 actions = TestActions(
@@ -144,7 +153,27 @@ class TestScreenTest {
                     onTypeIn = { slot, text -> calls.typedIn += slot to text },
                 ),
             )
+          }
         }
+    }
+
+    @Test
+    fun aLongAnswerOptionWrapsInsteadOfBeingCutAtTheLargestFont() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val long = "Az a szókép, amely két dolgot közvetlenül azonosít, összehasonlító szó nélkül, mint a költői képek többsége"
+        val task = matching.copy(options = matching.options.map { if (it.label == "B") it.copy(text = long) else it })
+        // the largest font of Android (200 %)
+        show(ready(3, activeSlot = 1).copy(tasks = listOf(task), index = 0), fontScale = 2f)
+
+        val layout = mutableListOf<TextLayoutResult>()
+        onNodeWithText(long).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+        val result = layout.single()
+        assertTrue(result.lineCount > 1, "the long option wraps")
+        assertFalse(result.hasVisualOverflow, "no part of the option is cut")
+        // the short option keeps one line
+        val short = mutableListOf<TextLayoutResult>()
+        onNodeWithText("hasonlat").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(short) }
+        assertEquals(1, short.single().lineCount)
     }
 
     @Test

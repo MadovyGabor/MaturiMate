@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.reminder.domain
 
+import kotlinx.coroutines.flow.first
 import com.madovygabor.maturimate.features.userProfile.domain.TeachingLanguage
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfile
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
@@ -53,6 +54,8 @@ class ReminderSchedulerTest {
     fun theScheduleFollowsTheProfile() = runBlocking {
         val profile = MutableStateFlow<UserProfile?>(null)
         val repository = object : UserProfileRepository by unsupported() {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile = profile
         }
         val scheduler = FakeScheduler()
@@ -73,12 +76,18 @@ class ReminderSchedulerTest {
     @Test
     fun planNowPlansOnceFromTheCurrentProfileAndReturns() = runBlocking {
         val on = object : UserProfileRepository by unsupported() {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile = MutableStateFlow<UserProfile?>(profile(true, LocalTime(19, 30)))
         }
         val off = object : UserProfileRepository by unsupported() {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile = MutableStateFlow<UserProfile?>(profile(false, LocalTime(19, 30)))
         }
         val none = object : UserProfileRepository by unsupported() {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile = MutableStateFlow<UserProfile?>(null)
         }
         val scheduler = FakeScheduler()

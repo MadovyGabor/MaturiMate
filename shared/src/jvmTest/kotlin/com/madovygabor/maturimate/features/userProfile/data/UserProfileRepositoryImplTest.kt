@@ -20,6 +20,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -296,7 +298,7 @@ class UserProfileRepositoryImplTest {
 
     @Test
     fun sharedProfileDeliversUpdatesAndAccountSwitchesToAllCollectors() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val scope = CoroutineScope(SupervisorJob() + testDbDispatcher())
         try {
             val shared = UserProfileRepositoryImpl(
                 database, localUser, testDbDispatcher(),
@@ -316,6 +318,36 @@ class UserProfileRepositoryImplTest {
             localUser.adoptAccount("account-42")
             val switched = withTimeout(5_000) { shared.profile.first { it?.dailyGoalMinutes == 15 } }
             assertEquals(15, switched?.dailyGoalMinutes)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun aReadAfterAWriteSeesTheWriteWhileAnObserverKeepsTheSharedProfileOpen() = runBlocking {
+        val db = testDbDispatcher()
+        val scope = CoroutineScope(SupervisorJob() + db)
+        try {
+            val shared = UserProfileRepositoryImpl(
+                database, localUser, db,
+                timeZone = { "Europe/Budapest" },
+                now = { Instant.fromEpochMilliseconds(7_000) },
+                shareScope = scope,
+            )
+            shared.saveDailyGoal(10).ok()
+            // an observer for the whole test, as AppViewModel is in the app: the shared profile keeps its last value
+            val observer = scope.launch { shared.profile.collect {} }
+            withTimeout(5_000) { shared.profile.first { it?.dailyGoalMinutes == 10 } }
+
+            // the write and the read on the database's own thread, with no pause in between (as AccountSetupImpl does):
+            // the shared flow cannot have read the new row yet, the one-shot read must
+            val read = withContext(db) {
+                shared.saveDailyGoal(20).ok()
+                shared.currentProfile()
+            }
+
+            assertEquals(20, read?.dailyGoalMinutes)
+            observer.cancel()
         } finally {
             scope.cancel()
         }

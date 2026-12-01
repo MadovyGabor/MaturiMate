@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.profileDetails.presentation
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -24,7 +25,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import maturimate.shared.generated.resources.Res
-import maturimate.shared.generated.resources.settings_app_language_saved
 import maturimate.shared.generated.resources.settings_date_saved
 import maturimate.shared.generated.resources.settings_goal_saved
 import maturimate.shared.generated.resources.settings_name_done
@@ -50,8 +50,50 @@ class SettingsEditPagesTest : SettingsTestBase() {
         onNodeWithText("Csak tanulni szeretnék").performClick()
         onNodeWithText("Mentés").assertIsEnabled().performClick()
 
+        // the role is not saved yet: it goes together with the subjects of the next page
         waitForText("Tantárgyak módosítása")
-        assertEquals(UserRole.LEARNER, runBlocking { repo.profile.first()!!.role })
+        assertEquals(UserRole.STUDENT, runBlocking { repo.currentProfile()!!.role })
+        onNodeWithText("Matematika").performClick()
+        onNodeWithText("Mentés").assertIsEnabled().performClick()
+
+        waitUntil(timeoutMillis = TEST_TIMEOUT.inWholeMilliseconds) {
+            runBlocking { repo.currentProfile()!!.role == UserRole.LEARNER }
+        }
+        assertEquals(listOf(4L), runBlocking { repo.currentProfile()!!.subjects.map { it.subjectId } })
+        assertEquals(said(Res.string.settings_subjects_saved), runBlocking { snackbar.next() })
+    }
+
+    @Test
+    fun backOnTheSubjectsPageAfterARoleChangeKeepsTheOldRoleAndSubjects() = runDesktopComposeUiTest(412, 1600) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val repo = runBlocking { student(repository()) }
+        val snackbar = SnackbarController()
+        val vm = viewModel(repository = repo, snackbar = snackbar)
+        setContent { AppTheme { SettingsScreen(viewModel = vm) } }
+
+        waitForText("Szerepkör")
+        onNodeWithText("Szerepkör").performClick()
+        waitForText("Szerepkör módosítása")
+        onNodeWithText("Tanár vagyok").performClick()
+        onNodeWithText("Mentés").performClick()
+        waitForText("Tantárgyak módosítása")
+        // a teacher is asked what they teach (F9)
+        onNodeWithText("Jelöld be, amit tanítasz. Többet is választhatsz. A korábbi haladásod megmarad.").assertExists()
+
+        onNodeWithContentDescription("Vissza").performClick()
+
+        waitForText("Érettségire készülök")
+        val profile = runBlocking { repo.currentProfile()!! }
+        assertEquals(UserRole.STUDENT, profile.role)
+        assertEquals(listOf(1L, 5L, 6L), profile.subjects.map { it.subjectId })
+        kotlin.test.assertTrue(runBlocking { snackbar.isQuiet() })
+    }
+
+    @Test
+    fun aSubjectsPageRestoredAfterRotationStillHoldsTheUnsavedRole() {
+        val page = SettingsPage.Subjects(afterChange = true, newRole = UserRole.TEACHER)
+        assertEquals(page, restoreSettingsPage(page))
+        assertEquals(SettingsPage.Subjects(), restoreSettingsPage(SettingsPage.Subjects()))
     }
 
     @Test
@@ -149,17 +191,21 @@ class SettingsEditPagesTest : SettingsTestBase() {
         val vm = viewModel(repository = repo, snackbar = snackbar)
         vm.loaded()
 
-        vm.saveRole(UserRole.TEACHER) {}
-        kotlin.test.assertTrue(snackbar.isQuiet())
-        assertEquals(UserRole.TEACHER, repo.profile.first()!!.role)
+        var saved = false
+        vm.saveRoleAndSubjects(UserRole.TEACHER, listOf(UserSubject(4, false))) { saved = true }
+        assertEquals(said(Res.string.settings_subjects_saved), snackbar.next())
+        assertEquals(true, saved)
+        assertEquals(UserRole.TEACHER, repo.currentProfile()!!.role)
+        assertEquals(listOf(4L), repo.currentProfile()!!.subjects.map { it.subjectId })
 
         vm.setSchoolLanguage(TeachingLanguage.SK) {}
         kotlin.test.assertTrue(snackbar.isQuiet())
         assertEquals(TeachingLanguage.SK, repo.profile.first()!!.teachingLanguage)
 
+        // the app language: saved, and no message (it would come in the old language; the new one is the feedback)
         vm.setAppLanguage(TeachingLanguage.SK)
-        assertEquals(said(Res.string.settings_app_language_saved), snackbar.next())
-        assertEquals(TeachingLanguage.SK, repo.profile.first()!!.uiLanguage)
+        waitUntilSaved { repo.currentProfile()!!.uiLanguage == TeachingLanguage.SK }
+        kotlin.test.assertTrue(snackbar.isQuiet())
     }
 
     @Test
@@ -190,4 +236,7 @@ class SettingsEditPagesTest : SettingsTestBase() {
         onNodeWithText("Mentés").assertIsEnabled().performClick()
         assertEquals(true, saved)
     }
+
+    private suspend fun waitUntilSaved(check: suspend () -> Boolean) =
+        kotlinx.coroutines.withTimeout(TEST_TIMEOUT) { while (!check()) kotlinx.coroutines.delay(10) }
 }

@@ -15,11 +15,11 @@ Paste each file into **Supabase Dashboard → Authentication → Emails**:
 | **Reauthentication** | [reauthentication.html](reauthentication.html) | Active (used on password change in Settings; create this template if it does not exist yet) |
 | **Password changed** (security notification) | [password-changed.html](password-changed.html) | Ready; sent only once the notification is switched on (see [Security notifications](#security-notifications)). Sent after any password change: Settings and the forgotten-password flow. |
 | **Email address changed** (security notification) | [email-changed.html](email-changed.html) | Ready, but **no effect in V1**: the app never changes the address. Switch on once address changes exist (read the limit in [Security notifications](#security-notifications) first). |
-| **Change email address** | *Not created* | **Not used in V1** (see `content/DECISIONS.md` 2026-11-14, `settings_email_fixed` in `string.xml`, and `AuthRepositoryImpl.kt`). *Secure email change* remains enabled in Supabase for future use. |
+| **Change email address** | *Not created* | **Not used in V1** (see `content/DECISIONS.md` 2026-11-14, the plain e-mail row of the settings, and `AuthRepositoryImpl.kt`). *Secure email change* remains enabled in Supabase for future use. |
 
 Each template switches on `{{ .Data.lang }}`:
-- `{{ if eq .Data.lang "sk" }}` → Slovak
-- `{{ else }}` → Hungarian (default branch, because `lang` may be absent before a profile language exists)
+- `{{ if eq .Data.lang "hu" }}` → Hungarian
+- `{{ else }}` → Slovak (the default branch: `lang` may be absent, for example before a profile language exists; the app's own default language is Slovak too)
 
 The code validity text (code e-mails only) (`1 óráig érvényes` / `platí 1 hodinu`) matches the configured **Email OTP expiration** of `3600 seconds` in [supabase-setup.md](../../llm/supabase-setup.md).
 
@@ -39,11 +39,11 @@ Checked locally with Go's `text/template` (the engine GoTrue uses): every body a
 
 | Template | Subject (bilingual Go template) | Neutral fallback subject (no template syntax) |
 | :--- | :--- | :--- |
-| **Confirm signup** | `{{ if eq .Data.lang "sk" }}MaturiMate – potvrdzovací kód{{ else }}MaturiMate – megerősítő kód{{ end }}` | `MaturiMate – kód` |
-| **Reset password** | `{{ if eq .Data.lang "sk" }}MaturiMate – kód na obnovenie hesla{{ else }}MaturiMate – kód az új jelszóhoz{{ end }}` | `MaturiMate – kód` |
-| **Reauthentication** | `{{ if eq .Data.lang "sk" }}MaturiMate – kód na zmenu hesla{{ else }}MaturiMate – kód a jelszó megváltoztatásához{{ end }}` | `MaturiMate – kód` |
-| **Password changed** | `{{ if eq .Data.lang "sk" }}MaturiMate – tvoje heslo bolo zmenené{{ else }}MaturiMate – a jelszavad megváltozott{{ end }}` | `MaturiMate – jelszó / heslo` |
-| **Email address changed** | `{{ if eq .Data.lang "sk" }}MaturiMate – tvoja e-mailová adresa bola zmenená{{ else }}MaturiMate – az e-mail-címed megváltozott{{ end }}` | `MaturiMate – e-mail` |
+| **Confirm signup** | `{{ if eq .Data.lang "hu" }}MaturiMate – megerősítő kód{{ else }}MaturiMate – potvrdzovací kód{{ end }}` | `MaturiMate – kód` |
+| **Reset password** | `{{ if eq .Data.lang "hu" }}MaturiMate – kód az új jelszóhoz{{ else }}MaturiMate – kód na obnovenie hesla{{ end }}` | `MaturiMate – kód` |
+| **Reauthentication** | `{{ if eq .Data.lang "hu" }}MaturiMate – kód a jelszó megváltoztatásához{{ else }}MaturiMate – kód na zmenu hesla{{ end }}` | `MaturiMate – kód` |
+| **Password changed** | `{{ if eq .Data.lang "hu" }}MaturiMate – a jelszavad megváltozott{{ else }}MaturiMate – tvoje heslo bolo zmenené{{ end }}` | `MaturiMate – jelszó / heslo` |
+| **Email address changed** | `{{ if eq .Data.lang "hu" }}MaturiMate – az e-mail-címed megváltozott{{ else }}MaturiMate – tvoja e-mailová adresa bola zmenená{{ end }}` | `MaturiMate – e-mail` |
 
 The three code subjects above are the first subjects with the code removed. The owner pasted their own version: if the dashboard differs, the dashboard wins.
 
@@ -52,9 +52,9 @@ The three code subjects above are the first subjects with the code removed. The 
 
 | Template | Subject |
 | :--- | :--- |
-| Confirm signup | `{{ if eq .Data.lang "sk" }}MaturiMate – potvrdzovací kód: {{ .Token }}{{ else }}MaturiMate – megerősítő kód: {{ .Token }}{{ end }}` |
-| Reset password | `{{ if eq .Data.lang "sk" }}MaturiMate – kód na obnovenie hesla: {{ .Token }}{{ else }}MaturiMate – kód az új jelszóhoz: {{ .Token }}{{ end }}` |
-| Reauthentication | `{{ if eq .Data.lang "sk" }}MaturiMate – kód na zmenu hesla: {{ .Token }}{{ else }}MaturiMate – kód a jelszó megváltoztatásához: {{ .Token }}{{ end }}` |
+| Confirm signup | `{{ if eq .Data.lang "hu" }}MaturiMate – megerősítő kód: {{ .Token }}{{ else }}MaturiMate – potvrdzovací kód: {{ .Token }}{{ end }}` |
+| Reset password | `{{ if eq .Data.lang "hu" }}MaturiMate – kód az új jelszóhoz: {{ .Token }}{{ else }}MaturiMate – kód na obnovenie hesla: {{ .Token }}{{ end }}` |
+| Reauthentication | `{{ if eq .Data.lang "hu" }}MaturiMate – kód a jelszó megváltoztatásához: {{ .Token }}{{ else }}MaturiMate – kód na zmenu hesla: {{ .Token }}{{ end }}` |
 
 </details>
 
@@ -153,7 +153,7 @@ Not verified (the docs do not say; the test mail settles each):
 
 - whether the switches are **off by default** (the docs only say the mails go out once switched on; check the dashboard);
 - **who gets the Email address changed mail** (the old address, the new one or both);
-- whether `{{ .Data }}` is filled in the notifications (if not, the mail comes in Hungarian; checked: no error);
+- whether `{{ .Data }}` is filled in the notifications (if not, the mail comes in Slovak, the default branch; checked: no error);
 - the exact names of the switches in the dashboard.
 
 **Where to switch on:** Supabase Dashboard → Authentication → Emails, the security notifications part. Switch on **Password changed**; leave **Email address changed** off until the app can change the address.

@@ -53,7 +53,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.error_io
-import maturimate.shared.generated.resources.settings_app_language_saved
 import maturimate.shared.generated.resources.settings_date_saved
 import maturimate.shared.generated.resources.settings_export_done
 import maturimate.shared.generated.resources.settings_export_shared
@@ -171,15 +170,15 @@ class SettingsViewModel(
             .filter { it in onboardingSteps(role) && !it.isAnswered(profile) }
     }
 
-    /** The app's labels in [language]; the app is rebuilt in it. Shows a snackbar on success or failure. */
+    /**
+     * The app's labels in [language]; the screens switch to it in place. A success says nothing: the new language is the
+     * feedback (a message would be resolved before the switch reaches the screen, so it came in the old language). A
+     * failure shows an error, in the language that stays.
+     */
     fun setAppLanguage(language: TeachingLanguage) {
         if (state.value?.profile?.uiLanguage == language) return
         work {
-            if (repository.saveUiLanguage(language) is OperationResult.Success) {
-                say(Res.string.settings_app_language_saved)
-            } else {
-                sayError(Res.string.error_io)
-            }
+            if (repository.saveUiLanguage(language) is OperationResult.Error) sayError(Res.string.error_io)
         }
     }
 
@@ -195,8 +194,12 @@ class SettingsViewModel(
         }
     }
 
-    fun saveRole(role: UserRole, onSaved: () -> Unit) =
-        saveProfileChange(null, onSaved) { repository.saveRole(role) }
+    /**
+     * A new role from the settings, saved together with the subjects chosen for it ([UserProfileRepository.saveRoleAndSubjects]):
+     * until then the old role and subjects stay, so leaving the subjects page changes nothing.
+     */
+    fun saveRoleAndSubjects(role: UserRole, subjects: List<UserSubject>, onSaved: () -> Unit) =
+        saveProfileChange(Res.string.settings_subjects_saved, onSaved) { repository.saveRoleAndSubjects(role, subjects) }
 
     fun saveSubjects(subjects: List<UserSubject>, onSaved: () -> Unit) =
         saveProfileChange(Res.string.settings_subjects_saved, onSaved) { repository.saveSubjects(subjects) }

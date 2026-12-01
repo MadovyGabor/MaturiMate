@@ -89,7 +89,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
-import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -143,7 +142,7 @@ val sharedModule = module {
     single {
         val profile = get<UserProfileRepository>()
         StudyTracker(get(), settings = {
-            val current = profile.profile.first()
+            val current = profile.currentProfile()
             StudySettings(current?.dailyGoalMinutes, current?.timezone?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.currentSystemDefault())
         })
     }
@@ -183,7 +182,7 @@ val sharedModule = module {
     single<AuthRepository> {
         val profiles = get<UserProfileRepository>()
         // the app language goes with a sign-up, for the language of the e-mail ("hu" or "sk")
-        AuthRepositoryImpl(get<SupabaseClient>().auth, appLanguage = { profiles.profile.first()?.uiLanguage?.name?.lowercase() })
+        AuthRepositoryImpl(get<SupabaseClient>().auth, appLanguage = { profiles.currentProfile()?.uiLanguage?.name?.lowercase() })
     }
     single<AccountRepository> { SupabaseAccountRepository(get<SupabaseClient>().auth, get<SupabaseClient>().postgrest) }
     // The sync of the account's data with Supabase (a guest has nothing to sync)
@@ -208,7 +207,7 @@ val sharedModule = module {
             packs = get(),
             source = WorkerPackSource(ContentConfig.LINK_URL, get(), HttpClient()),
             network = getOrNull<NetworkState>() ?: NetworkState { false },
-            chosenSubjects = { profiles.profile.first()?.subjects?.map { it.subjectId }.orEmpty() },
+            chosenSubjects = { profiles.currentProfile()?.subjects?.map { it.subjectId }.orEmpty() },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             now = { Clock.System.now().toEpochMilliseconds() },
         )

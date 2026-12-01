@@ -1,6 +1,17 @@
 package com.madovygabor.maturimate.core.presentation
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -40,5 +51,30 @@ class MainFrameScreenTest {
         setContent { AppTheme { MainFrame(selectedKey = Route.Main.Home, onSelectedKey = {}) {} } }
 
         listOf("Domov", "Predmety", "Cvičenie", "Profil").forEach { onNodeWithText(it).assertExists() }
+    }
+
+    @Test
+    fun theContentKeepsItsSavedStateWhenTheWindowCrossesTheBreakpoint() = runDesktopComposeUiTest(1280, 800) {
+        var width by mutableStateOf(412.dp)
+        setContent {
+            AppTheme {
+                Box(Modifier.width(width).fillMaxHeight()) {
+                    MainFrame(selectedKey = Route.Main.Home, onSelectedKey = {}) {
+                        var taps by rememberSaveable { mutableStateOf(0) }
+                        Text("taps $taps", Modifier.clickable { taps++ })
+                    }
+                }
+            }
+        }
+        onNodeWithText("taps 0").performClick()
+        onNodeWithText("taps 1").performClick()
+
+        // narrow (bottom bar) to wide (rail) and back: the content is the same, not a new one
+        width = 1000.dp
+        waitForIdle()
+        onNodeWithText("taps 2").assertExists()
+        width = 412.dp
+        waitForIdle()
+        onNodeWithText("taps 2").assertExists()
     }
 }

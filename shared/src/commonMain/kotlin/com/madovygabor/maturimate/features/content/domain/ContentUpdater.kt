@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -161,21 +161,26 @@ class ContentUpdater(
         scope?.launch { updateNow() }
     }
 
+    // These two only touch the state (an atomic update), never the run's lock: a download that starts meanwhile
+    // (`update` only tries the lock and skips when it is taken) must not be skipped because of them.
+
     /** Records a failed manual release check without clearing [pending], [installedVersion] or [lastSuccessAt]. */
-    suspend fun onCheckFailed(error: ContentError) = mutex.withLock {
-        _state.value = _state.value.copy(downloading = false, lastError = error)
+    fun onCheckFailed(error: ContentError) {
+        _state.update { it.copy(downloading = false, lastError = error) }
     }
 
     /** Reads the currently installed content version without starting a network check or overwriting [lastSuccessAt]. */
-    suspend fun refresh() = mutex.withLock {
+    suspend fun refresh() {
         val subjects = chosenSubjects()
         val version = subjects.mapNotNull { packs.installedSubject(it)?.contentVersion }.maxOrNull()
             ?: packs.installedVersion()
         val failed = packs.installFailed()
-        _state.value = _state.value.copy(
-            installedVersion = version,
-            lastError = _state.value.lastError ?: if (failed) ContentError.INSTALL_FAILED else null,
-        )
+        _state.update {
+            it.copy(
+                installedVersion = version,
+                lastError = it.lastError ?: if (failed) ContentError.INSTALL_FAILED else null,
+            )
+        }
     }
 
     private suspend fun update(allowMobileData: Boolean) {

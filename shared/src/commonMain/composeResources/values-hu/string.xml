@@ -6,8 +6,6 @@
     <string name="welcome_start">Kezdjük</string>
     <string name="welcome_have_account">Már van fiókom</string>
     <string name="welcome_headline">Az érettségi, apró lépésekben.</string>
-    <string name="welcome_point_daily">Napi néhány perc</string>
-    <string name="welcome_point_offline">Internet nélkül is</string>
     <string name="onboarding_side_tagline">Rövid leckék és gyakorlás az érettségiig.</string>
 
     <!-- Onboarding: common -->
@@ -488,6 +486,7 @@
     <string name="settings_edit_school_language_desc">A tantárgyak listája a választott tanítási nyelvhez igazodik.</string>
     <string name="settings_edit_subjects_title">Tantárgyak módosítása</string>
     <string name="settings_edit_subjects_desc">Válaszd ki a tantárgyaidat és az angol szintet. A korábbi haladásod megmarad.</string>
+    <string name="settings_edit_subjects_desc_teacher">Jelöld be, amit tanítasz. Többet is választhatsz. A korábbi haladásod megmarad.</string>
     <string name="settings_subjects_saved">Tantárgyak elmentve.</string>
     <string name="settings_edit_date_title">Érettségi dátum módosítása</string>
     <string name="settings_edit_date_desc">Ehhez számoljuk a visszaszámlálást és a tervedet.</string>
@@ -500,7 +499,6 @@
     <string name="settings_reminder_saved">Emlékeztető elmentve.</string>
     <string name="settings_reminder_on_saved">Emlékeztető bekapcsolva.</string>
     <string name="settings_reminder_off_saved">Emlékeztető kikapcsolva.</string>
-    <string name="settings_app_language_saved">Az app nyelve megváltozott.</string>
     <string name="settings_edit_name_title">Név módosítása</string>
     <string name="settings_edit_name_desc">Ezen a néven szólítunk meg az alkalmazásban.</string>
     <string name="settings_edit_password_desc">Add meg a jelenlegi és az új jelszavadat.</string>

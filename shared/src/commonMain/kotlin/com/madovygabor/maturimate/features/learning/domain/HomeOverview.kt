@@ -94,7 +94,7 @@ class HomeOverview(
             is OperationResult.Success -> result.data
             is OperationResult.Error -> return OperationResult.Error(result.error)
         }
-        val user = profile.profile.first()
+        val user = profile.currentProfile()
         val calendar = ExamCalendar(examDates?.dates?.first().orEmpty())
         val daysToExam = calendar.effectiveDate(user?.graduationDate)?.let { goal.date.daysUntil(it) }?.takeIf { it > 0 }
         val offer = calendar.offer(user?.graduationDate)?.takeIf { examDates?.isAnswered(it) == false }

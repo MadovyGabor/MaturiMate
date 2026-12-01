@@ -14,7 +14,6 @@ import com.madovygabor.maturimate.features.userProfile.domain.UserSubject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.madovygabor.maturimate.core.presentation.utils.readOrNull
@@ -59,7 +58,7 @@ class SubjectsViewModel(
 
     init {
         viewModelScope.launch {
-            val profile = readOrNull { repository.profile.first() }
+            val profile = readOrNull { repository.currentProfile() }
             val role = profile?.role
             val saved = profile?.subjects.orEmpty().mapNotNull { CatalogSubject.byId(it.subjectId) }
             val offered = CatalogSubject.offeredTo(role, profile?.teachingLanguage)

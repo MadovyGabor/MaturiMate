@@ -3,6 +3,7 @@ package com.madovygabor.maturimate.features.profileDetails.presentation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import com.madovygabor.maturimate.core.presentation.navigation.rememberNavTransi
 import com.madovygabor.maturimate.features.appOnboarding.presentation.OnboardingStep
 import com.madovygabor.maturimate.features.auth.presentation.rememberGoogleSignIn
 import com.madovygabor.maturimate.features.userProfile.domain.TeachingLanguage
+import com.madovygabor.maturimate.features.userProfile.domain.UserRole
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.koin.compose.viewmodel.koinViewModel
@@ -33,7 +35,11 @@ sealed interface SettingsPage {
     data object Delete : SettingsPage
     data object Role : SettingsPage
     data object SchoolLanguage : SettingsPage
-    data class Subjects(val afterChange: Boolean = false) : SettingsPage
+    /**
+     * The subjects page. [afterChange]: opened by a change that needs new subjects. [newRole]: the role chosen on the role
+     * page, not saved yet; it is saved together with these subjects, and leaving the page keeps the old role.
+     */
+    data class Subjects(val afterChange: Boolean = false, val newRole: UserRole? = null) : SettingsPage
     data class Date(val afterRoleChange: Boolean = false) : SettingsPage
     data class Goal(val afterRoleChange: Boolean = false) : SettingsPage
     data object Reminder : SettingsPage
@@ -45,7 +51,7 @@ private fun SettingsPage.encode(): String = when (this) {
     SettingsPage.Delete -> "delete"
     SettingsPage.Role -> "role"
     SettingsPage.SchoolLanguage -> "schoolLanguage"
-    is SettingsPage.Subjects -> "subjects:$afterChange"
+    is SettingsPage.Subjects -> "subjects:$afterChange:${newRole?.name.orEmpty()}"
     is SettingsPage.Date -> "date:$afterRoleChange"
     is SettingsPage.Goal -> "goal:$afterRoleChange"
     SettingsPage.Reminder -> "reminder"
@@ -56,12 +62,20 @@ private fun decodeSettingsPage(raw: String): SettingsPage = when {
     raw == "delete" -> SettingsPage.Delete
     raw == "role" -> SettingsPage.Role
     raw == "schoolLanguage" -> SettingsPage.SchoolLanguage
-    raw.startsWith("subjects:") -> SettingsPage.Subjects(raw.substringAfter(':').toBoolean())
+    raw.startsWith("subjects:") -> raw.split(':').let { parts ->
+        SettingsPage.Subjects(
+            afterChange = parts.getOrNull(1).toBoolean(),
+            newRole = parts.getOrNull(2)?.let { name -> UserRole.entries.firstOrNull { it.name == name } },
+        )
+    }
     raw.startsWith("date:") -> SettingsPage.Date(raw.substringAfter(':').toBoolean())
     raw.startsWith("goal:") -> SettingsPage.Goal(raw.substringAfter(':').toBoolean())
     raw == "reminder" -> SettingsPage.Reminder
     else -> SettingsPage.List
 }
+
+/** A page as it comes back after a rotation or a process restart: its saved form, read again. */
+internal fun restoreSettingsPage(page: SettingsPage): SettingsPage = decodeSettingsPage(page.encode())
 
 private val pagesSaver = listSaver<SnapshotStateList<SettingsPage>, String>(
     save = { pages -> pages.map { it.encode() } },
@@ -220,8 +234,12 @@ fun SettingsScreen(
             }
             entry<SettingsPage.Delete> {
                 val current = state ?: return@entry
-                var withPassword by remember { mutableStateOf(current.account?.hasPassword != false) }
-                current.account?.let { withPassword = it.hasPassword }
+                // the account can be null for a moment (a re-read): the page keeps the last known kind instead of flipping;
+                // the last value is kept by an effect, not written while composing
+                val hasPassword = current.account?.hasPassword
+                var lastKnown by remember { mutableStateOf<Boolean?>(null) }
+                LaunchedEffect(hasPassword) { if (hasPassword != null) lastKnown = hasPassword }
+                val withPassword = hasPassword ?: lastKnown ?: true
                 SettingsDeletePage(
                     withPassword = withPassword,
                     busy = busy,
@@ -238,8 +256,10 @@ fun SettingsScreen(
                     currentRole = current.profile.role,
                     busy = busy,
                     onBack = done,
+                    // nothing is saved yet: the role goes with the subjects of the next page (Back there keeps the old role)
                     onSave = { newRole ->
-                        viewModel.saveRole(newRole) { replaceCurrent(SettingsPage.Subjects(afterChange = true)) }
+                        if (newRole == current.profile.role) popPage()
+                        else replaceCurrent(SettingsPage.Subjects(afterChange = true, newRole = newRole))
                     },
                 )
             }
@@ -256,15 +276,21 @@ fun SettingsScreen(
             }
             entry<SettingsPage.Subjects> { page ->
                 val current = state ?: return@entry
+                val newRole = page.newRole
                 SettingsSubjectsPage(
-                    profile = current.profile,
+                    // a new role starts from no subjects: the old ones belong to the old role
+                    profile = if (newRole != null) current.profile.copy(role = newRole, subjects = emptyList()) else current.profile,
                     afterChange = page.afterChange,
                     busy = busy,
                     onBack = done,
                     onSave = { subjects ->
-                        viewModel.saveSubjects(subjects) {
-                            if (page.afterChange) continueWith(viewModel.missingAfterRoleChange(current.profile.role))
-                            else popPage()
+                        if (newRole != null) {
+                            viewModel.saveRoleAndSubjects(newRole, subjects) { continueWith(viewModel.missingAfterRoleChange(newRole)) }
+                        } else {
+                            viewModel.saveSubjects(subjects) {
+                                if (page.afterChange) continueWith(viewModel.missingAfterRoleChange(current.profile.role))
+                                else popPage()
+                            }
                         }
                     },
                 )

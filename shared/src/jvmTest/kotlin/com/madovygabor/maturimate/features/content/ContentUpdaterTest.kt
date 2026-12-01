@@ -1,5 +1,10 @@
 package com.madovygabor.maturimate.features.content
 
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import com.madovygabor.maturimate.core.database.ContentManifest
 import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.features.content.data.AccessTokens
@@ -278,5 +283,35 @@ class ContentUpdaterTest {
         u.onReleases(listOf(release(1, 2026120101, size = 2000L)), allowMobileData = true)
         assertFalse(u.state.value.needsMobileData)
         assertEquals(2026120101L, packs.installed[1L]?.contentVersion)
+    }
+
+    @Test
+    fun aDownloadAfterASyncIsNotSkippedWhileTheSettingsReadTheInstalledVersion() = runBlocking {
+        val packs = FakePacks()
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        // the first read of the chosen subjects (the settings' refresh) is slow; the others answer at once
+        val updater = ContentUpdater(packs, source, NetworkState { false }, chosenSubjects = {
+            if (calls++ == 0) gate.await()
+            listOf(1L)
+        }, mobileDataAskBytes = 1500, now = { currentNow })
+
+        val refreshing = launch(Dispatchers.Default) { updater.refresh() }
+        withTimeout(5_000) { while (calls == 0) delay(5) }
+        // a sync ends meanwhile and hands over its releases
+        updater.onReleases(listOf(release(1)))
+        gate.complete(Unit)
+        refreshing.join()
+
+        assertEquals(listOf(1L), downloads)
+    }
+
+    @Test
+    fun aFailedCheckWhileADownloadRunsDoesNotStopIt() = runBlocking {
+        val packs = FakePacks()
+        val updater = updater(packs, subjects = listOf(1))
+        updater.onCheckFailed(ContentError.NETWORK)
+        updater.onReleases(listOf(release(1)))
+        assertEquals(listOf(1L), downloads)
     }
 }

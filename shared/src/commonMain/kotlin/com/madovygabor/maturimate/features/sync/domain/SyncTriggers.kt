@@ -8,7 +8,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
@@ -85,7 +84,7 @@ class SyncTriggers(
             engine.refresh()
             val outcome = engine.sync(reason)
             if (outcome is SyncOutcome.Done) {
-                afterLastSync = profile.profile.first()?.synced()
+                afterLastSync = profile.currentProfile()?.synced()
                 afterSync(outcome.contentReleases)
             }
             // nobody was signed in (yet): the next time the app comes to the front tries again at once
