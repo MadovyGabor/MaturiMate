@@ -143,6 +143,7 @@ jobs:
           - { group: settings, title: Settings }
           - { group: reminder, title: Reminder }
           - { group: profile, title: Profile }
+          - { group: learning, title: Learning }
           - { group: other, title: Other }
     steps:
       - uses: actions/checkout@v7

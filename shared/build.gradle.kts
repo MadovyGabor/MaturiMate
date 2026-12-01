@@ -125,6 +125,19 @@ val testGroups: Map<String, List<String>> = mapOf(
     ),
     "reminder" to listOf("com.madovygabor.maturimate.features.reminder.*"),
     "profile" to listOf("com.madovygabor.maturimate.features.userProfile.*"),
+    // The subjects, the path, the lesson and the test rounds (S6 to S9); the home screen and the study tracking are in "other"
+    "learning" to listOf(
+        "com.madovygabor.maturimate.features.learning.data.*",
+        "com.madovygabor.maturimate.features.learning.domain.AnswerCheckerTest",
+        "com.madovygabor.maturimate.features.learning.domain.LearningCourseTest",
+        "com.madovygabor.maturimate.features.learning.domain.RoundPlannerTest",
+        "com.madovygabor.maturimate.features.learning.domain.TestRecorder*",
+        "com.madovygabor.maturimate.features.learning.domain.StudyClockTest",
+        "com.madovygabor.maturimate.features.learning.presentation.Lesson*",
+        "com.madovygabor.maturimate.features.learning.presentation.Test*",
+        "com.madovygabor.maturimate.features.learning.presentation.SubjectList*",
+        "com.madovygabor.maturimate.features.learning.presentation.Topic*",
+    ),
 )
 val otherGroup = "other"
 
