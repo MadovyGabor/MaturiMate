@@ -37,8 +37,7 @@ class InstalledContentPacks(private val provider: ContentDatabaseProvider) : Con
     override suspend fun installFailed(): Boolean = provider.installFailed()
 
     override suspend fun setReading(reading: Boolean) {
-        provider.swapAllowed = !reading
-        if (!reading) provider.applyPending()
+        provider.setSwapAllowed(!reading)
     }
 
     private fun SubjectContent.toInfo() = SubjectContentInfo(isStarter = kind == ContentManifest.KIND_STARTER, contentVersion = contentVersion)

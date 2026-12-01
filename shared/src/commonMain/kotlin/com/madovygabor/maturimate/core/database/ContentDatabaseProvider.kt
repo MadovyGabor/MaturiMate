@@ -4,16 +4,25 @@ import app.cash.sqldelight.db.SqlDriver
 import com.madovygabor.maturimate.database.content.ContentDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import maturimate.shared.generated.resources.Res
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.MissingResourceException
+import kotlin.concurrent.Volatile
+
+private val DefaultContentEpoch: StateFlow<Long> = MutableStateFlow(0L).asStateFlow()
 
 /** Where the data layer gets the content database from; null when no content is installed. */
 fun interface ContentDatabaseSource {
     suspend fun get(): ContentDatabase?
+
+    /** Increments whenever the installed content database is newly installed or swapped. */
+    val contentEpoch: StateFlow<Long> get() = DefaultContentEpoch
 
     /**
      * Runs one read with the content database (null when no content is installed). The provider holds its lock meanwhile,
@@ -34,10 +43,37 @@ fun interface ContentDatabaseSource {
  */
 class ContentDatabaseProvider(private val driverFactory: DatabaseDriverFactory) : ContentDatabaseSource {
 
-    private val installer = ContentInstaller(driverFactory.contentStorage())
+    private data class MetadataSnapshot(
+        val installedManifest: ContentManifest?,
+        val installedState: InstalledContent?,
+        val partManifests: Map<String, ContentManifest>,
+    ) {
+        fun installedVersion(): Long? = installedManifest?.contentVersion
+
+        fun installedSubject(subjectId: Long): SubjectContent? {
+            installedState?.let { return it.subject(subjectId) }
+            return installedManifest?.let { SubjectContent(it.kind, it.contentVersion) }
+        }
+
+        fun availableSubject(subjectId: Long): SubjectContent? {
+            val waiting = partManifests[ContentInstaller.packName(subjectId)]
+                ?.let { SubjectContent(it.kind, it.contentVersion) }
+            return listOfNotNull(installedSubject(subjectId), waiting)
+                .maxWithOrNull(compareBy({ it.kind == ContentManifest.KIND_FULL }, { it.contentVersion }))
+        }
+    }
+
+    private val storage = driverFactory.contentStorage()
+    private val installer = ContentInstaller(storage)
     private val mutex = Mutex()
     private var database: ContentDatabase? = null
     private var driver: SqlDriver? = null
+
+    private val _contentEpoch = MutableStateFlow(0L)
+    override val contentEpoch: StateFlow<Long> = _contentEpoch.asStateFlow()
+
+    @Volatile
+    private var metadata: MetadataSnapshot = readMetadataSnapshot()
 
     /**
      * False while a lesson, a test or a practice round is open: a downloaded pack then waits, because the swap closes
@@ -47,11 +83,29 @@ class ContentDatabaseProvider(private val driverFactory: DatabaseDriverFactory) 
     var swapAllowed: Boolean = true
 
     /** Result of the last install attempt of the bundled file, for logging and tests. */
+    @Volatile
     var lastInstallResult: ContentInstallResult? = null
         private set
 
     /** The schema version of the content database this app reads. */
     val schemaVersion: Long get() = ContentDatabase.Schema.version
+
+    private fun readMetadataSnapshot(): MetadataSnapshot {
+        val parts = storage.partNames().mapNotNull { name ->
+            storage.readPartManifest(name)
+                ?.let { runCatching { ContentManifest.fromJson(it) }.getOrNull() }
+                ?.let { name to it }
+        }.toMap()
+        return MetadataSnapshot(
+            installedManifest = installer.installedManifest(),
+            installedState = installer.installedState(),
+            partManifests = parts,
+        )
+    }
+
+    private fun refreshMetadata() {
+        metadata = readMetadataSnapshot()
+    }
 
     /**
      * Opens the database. Only for a caller that reads nothing later, or in tests: a read made with the returned database
@@ -73,7 +127,11 @@ class ContentDatabaseProvider(private val driverFactory: DatabaseDriverFactory) 
 
     /** Keeps a downloaded pack for the next swap; nothing is closed or replaced here. */
     suspend fun savePack(subjectId: Long, database: ByteArray, manifestJson: String): PackResult = mutex.withLock {
-        withContext(Dispatchers.IO) { installer.savePack(subjectId, database, manifestJson) }
+        withContext(Dispatchers.IO) {
+            installer.savePack(subjectId, database, manifestJson).also { result ->
+                if (result is PackResult.Saved) refreshMetadata()
+            }
+        }
     }
 
     /** True when a downloaded pack is not in the installed file yet. */
@@ -85,9 +143,17 @@ class ContentDatabaseProvider(private val driverFactory: DatabaseDriverFactory) 
      * true when a swap happened. A failed build leaves the installed file as it was and is not tried again for the same
      * packs (see [installFailed]): the callers (every lesson that closes, every sync) cannot make it a loop.
      */
-    suspend fun applyPending(): Boolean = mutex.withLock {
-        if (!swapAllowed) return@withLock false
-        withContext(Dispatchers.IO) {
+    suspend fun applyPending(): Boolean = mutex.withLock { applyPendingLocked() }
+
+    /** Updates [swapAllowed] under [mutex] and swaps pending packs when re-enabled. */
+    suspend fun setSwapAllowed(allowed: Boolean): Boolean = mutex.withLock {
+        swapAllowed = allowed
+        if (allowed) applyPendingLocked() else false
+    }
+
+    private suspend fun applyPendingLocked(): Boolean {
+        if (!swapAllowed) return false
+        return withContext(Dispatchers.IO) {
             val result = installer.swapPending(beforeBuild = {
                 val openDriver = driver
                 database = null
@@ -95,7 +161,11 @@ class ContentDatabaseProvider(private val driverFactory: DatabaseDriverFactory) 
                 openDriver?.close()
             })
             when (result) {
-                is SwapResult.Swapped -> true
+                is SwapResult.Swapped -> {
+                    refreshMetadata()
+                    _contentEpoch.value += 1
+                    true
+                }
                 is SwapResult.NothingPending -> false
                 is SwapResult.Failed -> {
                     // the reason names the check and the tables, never a row; logged once, when the build really ran
@@ -110,13 +180,13 @@ class ContentDatabaseProvider(private val driverFactory: DatabaseDriverFactory) 
     suspend fun installFailed(): Boolean = mutex.withLock { withContext(Dispatchers.IO) { installer.installFailed() } }
 
     /** The kind and version of the installed content of a subject; null when it holds none. */
-    fun installedSubject(subjectId: Long): SubjectContent? = installer.installedSubject(subjectId)
+    fun installedSubject(subjectId: Long): SubjectContent? = metadata.installedSubject(subjectId)
 
     /** The same, counting a downloaded pack that waits for its swap. */
-    fun availableSubject(subjectId: Long): SubjectContent? = installer.availableSubject(subjectId)
+    fun availableSubject(subjectId: Long): SubjectContent? = metadata.availableSubject(subjectId)
 
     /** Version of the installed content, or null when none is installed. */
-    fun installedVersion(): Long? = installer.installedManifest()?.contentVersion
+    fun installedVersion(): Long? = metadata.installedVersion()
 
     @OptIn(ExperimentalResourceApi::class)
     private suspend fun installBundledContent() {
@@ -128,6 +198,11 @@ class ContentDatabaseProvider(private val driverFactory: DatabaseDriverFactory) 
         // the database file is read only when it would replace the installed one
         if (!installer.isNewer(manifest)) return
         val bytes = Res.readBytes("files/$CONTENT_DATABASE_NAME")
-        lastInstallResult = installer.installIfNewer(bytes, manifest)
+        val result = installer.installIfNewer(bytes, manifest)
+        lastInstallResult = result
+        if (result is ContentInstallResult.Installed) {
+            refreshMetadata()
+            _contentEpoch.value += 1
+        }
     }
 }
