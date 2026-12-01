@@ -2,7 +2,7 @@ package com.madovygabor.maturimate.features.auth.presentation
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.MaterialTheme
-import com.madovygabor.maturimate.core.presentation.uiComponents.AppTextField
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppCodeField
 import maturimate.shared.generated.resources.code_label
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +13,7 @@ import maturimate.shared.generated.resources.error_first_name_empty
 import maturimate.shared.generated.resources.error_last_name_empty
 import maturimate.shared.generated.resources.error_code_invalid
 import maturimate.shared.generated.resources.error_password_weak
+import maturimate.shared.generated.resources.error_passwords_differ
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -31,13 +32,12 @@ fun ColumnScope.CodeStepContent(
 ) {
     if (title != null) Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
     Text(sent, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    AppTextField(
+    AppCodeField(
         value = code,
         onValueChange = onCodeChanged,
         label = stringResource(Res.string.code_label),
         error = error,
         enabled = enabled,
-        code = true,
     )
 }
 
@@ -51,4 +51,5 @@ private fun FieldError.resource(field: AccountField?): StringResource = when (th
     FieldError.PASSWORD_WEAK -> Res.string.error_password_weak
     FieldError.EMAIL_TAKEN -> Res.string.error_email_taken
     FieldError.CODE_INVALID -> Res.string.error_code_invalid
+    FieldError.PASSWORDS_DIFFER -> Res.string.error_passwords_differ
 }

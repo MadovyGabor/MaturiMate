@@ -316,7 +316,7 @@ Branch: `chore/review-and-refinement`, one branch for the whole milestone; every
 **Part 4: the backend (version B)**
 
 * [ ] **13.13. S13 Content download** (needs 13.0's open steps of Milestone 12).
-* [ ] **13.14. S14 Sync of the user data.**
+* [ ] **13.14. S14 Sync of the user data.** Check in it: signing in to a set-up account must replace the guest's answers with the account's, not merge them. `signInWithSync` adopts the account id and then syncs (`AFTER_SIGN_IN`); how the sync treats guest rows and account rows (by `updated_at`?) is not verified. The fallback `AccountSetupImpl.write` keeps the guest's subjects when the account has none (`profile.subjects.isNotEmpty()`); a set-up account always has subjects, so it is a rare edge, to be made a plain replace. Also: `saveRole` removes the subjects on a real role change, like the language change does (added 2026-11-26).
 * [ ] **13.15. S15 Server security and account data.**
 * [ ] **Checkpoint 4.**
 
@@ -350,7 +350,7 @@ About 20 acquaintances, several devices, the Hungarian subject, with sync and do
 
 ## Milestone 16: Closed beta
 
-* [ ] **16.1.** Legal review of the terms of use and the privacy notice, with real document versions instead of "1.0". *Was part of 12.6.*
+* [ ] **16.1.** Legal review of the terms of use and the privacy notice, with real document versions instead of "1.0". The account form's consent text ("súhlasím s podmienkami … a so zásadami …") is plain text until the documents have an address: then the two phrases become links (the onboarding design asks for links; found in the UI review of 2026-11-26). The terms (EULA) must also say that the **record of the user's consents is kept, as the law requires, after an account deletion** (the consent archive); the deletion page of the app does not repeat it (decided 2026-11-29). *Was part of 12.6.*
 * [ ] **16.2.** Closed beta of the Hungarian subject: more people, the full flow. *Was 12.4.*
 * [ ] **16.3.** Fixes from the beta and a second manual pass.
 

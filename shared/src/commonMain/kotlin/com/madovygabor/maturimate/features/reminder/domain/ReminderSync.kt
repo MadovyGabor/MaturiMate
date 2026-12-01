@@ -2,7 +2,6 @@ package com.madovygabor.maturimate.features.reminder.domain
 
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -23,7 +22,7 @@ class ReminderSync(
 
     /** Plans the reminder once from the profile as it is now (after a restart of the phone), and returns. */
     suspend fun planNow() {
-        val profile = profile.profile.first()
+        val profile = profile.currentProfile()
         val time = if (profile?.reminderEnabled == true) profile.reminderTime else null
         if (time == null) scheduler.cancel() else scheduler.schedule(time)
     }

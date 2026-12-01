@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.learning.domain
 
+import kotlinx.coroutines.flow.first
 import com.madovygabor.maturimate.features.learning.domain.model.AttemptType
 import com.madovygabor.maturimate.features.learning.domain.model.AttemptStatus
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
@@ -56,6 +57,8 @@ class HomeOverviewTest {
     private val clock = Instant.parse("2026-11-04T10:00:00Z")
     private val tracker = StudyTracker(progress, { StudySettings(10, TimeZone.UTC) }) { clock }
     private val profile = object : UserProfileRepository by unsupported() {
+        // the one-shot read follows this fake's profile too
+        override suspend fun currentProfile(): UserProfile? = profile.first()
         override val profile = flowOf<UserProfile?>(
             UserProfile(
                 teachingLanguage = TeachingLanguage.HU, role = null, graduationDate = LocalDate(2027, 3, 8), uiLanguage = TeachingLanguage.HU,

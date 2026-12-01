@@ -54,6 +54,18 @@ class AppViewModelTest {
     }
 
     @Test
+    fun theStartIsNotReadyUntilTheScreenSaysSo() = runBlocking {
+        val viewModel = AppViewModel(repository)
+        viewModel.awaitState { true }
+
+        // the profile is read, but the splash screen stays until the first screen is built
+        assertEquals(false, viewModel.startReady.value)
+
+        viewModel.onStartReady()
+        assertEquals(true, viewModel.startReady.value)
+    }
+
+    @Test
     fun teachingLanguageSetsTheAppLanguageAndTheEndGoesHome() = runBlocking {
         val viewModel = AppViewModel(repository)
 
@@ -146,6 +158,25 @@ class AppViewModelTest {
         viewModel.retry()
         assertEquals(AppState(TeachingLanguage.HU, onboardingCompleted = true), viewModel.awaitState { true })
         assertEquals(false, viewModel.failed.value)
+    }
+
+    @Test
+    fun sessionRevokerRunsOnlyWhenForegrounded() = runBlocking {
+        var calls = 0
+        val done = CompletableDeferred<Unit>()
+        val viewModel = AppViewModel(
+            repository,
+            sessionRevoker = {
+                calls++
+                done.complete(Unit)
+            },
+        )
+        viewModel.awaitState { true }
+        assertEquals(0, calls)
+
+        viewModel.onForeground()
+        done.awaitWithin()
+        assertEquals(1, calls)
     }
 
     private val finished = UserProfile(

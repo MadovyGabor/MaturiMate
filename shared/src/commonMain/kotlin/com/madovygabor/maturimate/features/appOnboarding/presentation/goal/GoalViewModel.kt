@@ -4,7 +4,6 @@ import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarContr
 import com.madovygabor.maturimate.features.appOnboarding.presentation.OnboardingQuestionViewModel
 import com.madovygabor.maturimate.features.userProfile.domain.StudyEstimate
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
-import kotlinx.coroutines.flow.first
 
 /** The daily goals offered, in minutes; [DEFAULT_GOAL] is preselected. */
 val GOAL_OPTIONS = listOf(5, 10, 15, 20)
@@ -21,6 +20,6 @@ class GoalViewModel(
     snackbarController: SnackbarController,
 ) : OnboardingQuestionViewModel<Int>(
     snackbarController,
-    load = { repository.profile.first()?.dailyGoalMinutes ?: DEFAULT_GOAL },
+    load = { repository.currentProfile()?.dailyGoalMinutes ?: DEFAULT_GOAL },
     save = repository::saveDailyGoal,
 )

@@ -18,6 +18,8 @@ data class Layout(
     val breakpointExpanded: Dp = 840.dp,
     /** Widest column of onboarding questions and forms. */
     val contentMaxWidth: Dp = 560.dp,
+    /** Widest dialog container on tablet and desktop. */
+    val dialogMaxWidth: Dp = 400.dp,
     /** Width of the side panel in the two-pane layout. */
     val sidePanelWidth: Dp = 360.dp,
     /** Width of the navigation rail on a tablet or desktop. */
@@ -45,7 +47,7 @@ data class Layout(
     /** Border of a selected card or option. */
     val borderThick: Dp = 2.dp,
     /** Logo on the welcome screen. */
-    val logoLarge: Dp = 168.dp,
+    val logoLarge: Dp = 120.dp,
     /** Logo in the side panel. */
     val logoSmall: Dp = 52.dp,
     /** Thickness of the vertical line of a learning path. */
@@ -76,6 +78,10 @@ data class Layout(
     val gapFieldWidth: Dp = 128.dp,
     /** Height of a gap in a sentence, filled from a list or by typing. */
     val gapSlotHeight: Dp = 40.dp,
+    /** Height of one box of the 6-digit code field. */
+    val codeBoxHeight: Dp = 64.dp,
+    /** Widest box of the 6-digit code field; the six boxes share the row and shrink on a narrow phone. */
+    val codeBoxMaxWidth: Dp = 56.dp,
 )
 
 private val AppLayout = Layout()

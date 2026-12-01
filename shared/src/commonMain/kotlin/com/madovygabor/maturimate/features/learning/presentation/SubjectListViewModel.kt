@@ -11,7 +11,6 @@ import com.madovygabor.maturimate.features.userProfile.domain.UserProfileReposit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A subject of the user. [progress] is null while the installed content has no such subject ("Hamarosan"). */
@@ -35,7 +34,7 @@ class SubjectListViewModel(
     /** Reads again, so progress made on another screen shows when the user comes back. */
     fun refresh() {
         viewModelScope.launch {
-            val profile = readOrNull { profileRepository.profile.first() }
+            val profile = readOrNull { profileRepository.currentProfile() }
             val subjects = profile?.subjects.orEmpty()
                 .mapNotNull { CatalogSubject.byId(it.subjectId) }
                 .sortedBy { it.ordinal }

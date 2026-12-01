@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarController
+import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarKind
 import com.madovygabor.maturimate.features.auth.domain.AccountRules
 import com.madovygabor.maturimate.features.auth.domain.AccountSetup
 import com.madovygabor.maturimate.features.auth.domain.AuthError
@@ -22,16 +23,18 @@ import kotlin.time.Instant
 import kotlin.time.ExperimentalTime
 
 /** A field of the account form. */
-enum class AccountField { LAST_NAME, FIRST_NAME, EMAIL, PASSWORD }
+enum class AccountField { LAST_NAME, FIRST_NAME, EMAIL, PASSWORD, PASSWORD_REPEAT }
 
 /** What is wrong with a field; the screen turns it into a sentence. */
-enum class FieldError { EMPTY, EMAIL_INVALID, PASSWORD_WEAK, EMAIL_TAKEN, CODE_INVALID }
+enum class FieldError { EMPTY, EMAIL_INVALID, PASSWORD_WEAK, EMAIL_TAKEN, CODE_INVALID, PASSWORDS_DIFFER }
 
 data class AccountUiState(
     val lastName: String = "",
     val firstName: String = "",
     val email: String = "",
     val password: String = "",
+    /** The password typed a second time: a typo in a hidden field is caught before the account is made. */
+    val passwordRepeat: String = "",
     val consent: Boolean = false,
     /** Shown after a try to go on without the required consent. */
     val consentMissing: Boolean = false,
@@ -94,7 +97,8 @@ class AccountViewModel(
                 AccountField.LAST_NAME -> it.copy(lastName = value, errors = cleared)
                 AccountField.FIRST_NAME -> it.copy(firstName = value, errors = cleared)
                 AccountField.EMAIL -> it.copy(email = value, errors = cleared)
-                AccountField.PASSWORD -> it.copy(password = value, errors = cleared)
+                AccountField.PASSWORD -> it.copy(password = value, errors = cleared - AccountField.PASSWORD_REPEAT)
+                AccountField.PASSWORD_REPEAT -> it.copy(passwordRepeat = value, errors = cleared)
             }
         }
     }
@@ -122,7 +126,7 @@ class AccountViewModel(
 
     private fun askForConsent() {
         _state.update { it.copy(consentMissing = true) }
-        viewModelScope.launch { snackbarController.showSnackbar(message = UiText.StringRes(Res.string.account_consent_required)) }
+        viewModelScope.launch { snackbarController.showSnackbar(message = UiText.StringRes(Res.string.account_consent_required), kind = SnackbarKind.ERROR) }
     }
 
     fun onNewsChanged(value: Boolean) = _state.update { it.copy(news = value) }
@@ -140,6 +144,8 @@ class AccountViewModel(
             if (current.signedInEmail == null) {
                 if (!AccountRules.isEmail(current.email)) put(AccountField.EMAIL, FieldError.EMAIL_INVALID)
                 if (!AccountRules.isStrongPassword(current.password)) put(AccountField.PASSWORD, FieldError.PASSWORD_WEAK)
+                // only once the password itself is fine: a weak one is the first thing to fix
+                else if (current.password != current.passwordRepeat) put(AccountField.PASSWORD_REPEAT, FieldError.PASSWORDS_DIFFER)
             }
         }
         _state.update { it.copy(errors = errors) }
@@ -245,7 +251,7 @@ class AccountViewModel(
                 _state.update { it.copy(signedInEmail = null) }
             }
             val result = profiles.completeOnboarding(now())
-            if (result is OperationResult.Error) snackbarController.showSnackbar(message = result.error.toUiText())
+            if (result is OperationResult.Error) snackbarController.showSnackbar(message = result.error.toUiText(), kind = SnackbarKind.ERROR)
         }
     }
 
@@ -273,5 +279,5 @@ class AccountViewModel(
         }
     }
 
-    private suspend fun showError(error: AuthError) = snackbarController.showSnackbar(message = error.toUiText())
+    private suspend fun showError(error: AuthError) = snackbarController.showSnackbar(message = error.toUiText(), kind = SnackbarKind.ERROR)
 }

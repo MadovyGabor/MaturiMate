@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.reminder.domain
 
+import kotlinx.coroutines.flow.first
 import com.madovygabor.maturimate.features.userProfile.domain.TeachingLanguage
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfile
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
@@ -53,6 +54,8 @@ class ReminderSchedulerTest {
     fun theScheduleFollowsTheProfile() = runBlocking {
         val profile = MutableStateFlow<UserProfile?>(null)
         val repository = object : UserProfileRepository by unsupported() {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile = profile
         }
         val scheduler = FakeScheduler()
@@ -73,12 +76,18 @@ class ReminderSchedulerTest {
     @Test
     fun planNowPlansOnceFromTheCurrentProfileAndReturns() = runBlocking {
         val on = object : UserProfileRepository by unsupported() {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile = MutableStateFlow<UserProfile?>(profile(true, LocalTime(19, 30)))
         }
         val off = object : UserProfileRepository by unsupported() {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile = MutableStateFlow<UserProfile?>(profile(false, LocalTime(19, 30)))
         }
         val none = object : UserProfileRepository by unsupported() {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile = MutableStateFlow<UserProfile?>(null)
         }
         val scheduler = FakeScheduler()
@@ -169,14 +178,9 @@ class ReminderSchedulerTest {
     }
 
     @Test
-    fun theNotificationFollowsTheAppLanguageNotThePhone() {
-        // the per-app language wins, also with a region
-        assertEquals("hu", reminderLanguageTag("hu-HU", TeachingLanguage.SK))
-        assertEquals("sk", reminderLanguageTag("sk", TeachingLanguage.HU))
-        // no per-app language, or one the app does not have: the profile's
-        assertEquals("hu", reminderLanguageTag(null, TeachingLanguage.HU))
-        assertEquals("sk", reminderLanguageTag("en-US", TeachingLanguage.SK))
-        assertEquals("sk", reminderLanguageTag(null, TeachingLanguage.SK))
+    fun theNotificationFollowsTheProfileLanguageNotThePhone() {
+        assertEquals("hu", reminderLanguageTag(TeachingLanguage.HU))
+        assertEquals("sk", reminderLanguageTag(TeachingLanguage.SK))
     }
 
     // ---- the permission ----

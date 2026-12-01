@@ -10,7 +10,6 @@ import com.madovygabor.maturimate.features.userProfile.domain.UserRole
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -23,7 +22,7 @@ class LanguageViewModel(
     snackbarController: SnackbarController,
 ) : OnboardingQuestionViewModel<TeachingLanguage>(
     snackbarController,
-    load = { repository.profile.first()?.teachingLanguage },
+    load = { repository.currentProfile()?.teachingLanguage },
     save = repository::saveTeachingLanguage,
 ) {
     /** The role saved before, if the user came back here; it sets the number of steps. */

@@ -89,7 +89,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
-import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -110,6 +109,7 @@ expect val platformModule : org.koin.core.module.Module
 
 /** The dispatcher of the user database (see [sharedModule]). */
 private val USER_DATABASE = named("userDatabase")
+private val APP_SCOPE = named("appScope")
 
 /**
  * Shared dependencies for all platforms.
@@ -142,7 +142,7 @@ val sharedModule = module {
     single {
         val profile = get<UserProfileRepository>()
         StudyTracker(get(), settings = {
-            val current = profile.profile.first()
+            val current = profile.currentProfile()
             StudySettings(current?.dailyGoalMinutes, current?.timezone?.let { runCatching { TimeZone.of(it) }.getOrNull() } ?: TimeZone.currentSystemDefault())
         })
     }
@@ -171,15 +171,18 @@ val sharedModule = module {
     // The official exam dates the sync brings
     single<ExamDateRepository> { ExamDateRepositoryImpl(get(), get(USER_DATABASE)) }
 
+    // Application-wide scope for shared flows and background triggers
+    single(APP_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+
     // Profile and settings of the local user
-    single<UserProfileRepository> { UserProfileRepositoryImpl(get(), get(), get(USER_DATABASE)) }
+    single<UserProfileRepository> { UserProfileRepositoryImpl(get(), get(), get(USER_DATABASE), shareScope = get(APP_SCOPE)) }
 
     // Supabase: accounts (sign-up, sign-in, password reset)
     single { createAppSupabaseClient() }
     single<AuthRepository> {
         val profiles = get<UserProfileRepository>()
         // the app language goes with a sign-up, for the language of the e-mail ("hu" or "sk")
-        AuthRepositoryImpl(get<SupabaseClient>().auth, appLanguage = { profiles.profile.first()?.uiLanguage?.name?.lowercase() })
+        AuthRepositoryImpl(get<SupabaseClient>().auth, appLanguage = { profiles.currentProfile()?.uiLanguage?.name?.lowercase() })
     }
     single<AccountRepository> { SupabaseAccountRepository(get<SupabaseClient>().auth, get<SupabaseClient>().postgrest) }
     // The sync of the account's data with Supabase (a guest has nothing to sync)
@@ -190,7 +193,7 @@ val sharedModule = module {
     // When the sync runs; started by the app (run) and by the screens
     single {
         SyncTriggers(
-            get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default), now = { Clock.System.now().toEpochMilliseconds() },
+            { get<SyncEngine>() }, get(), get(APP_SCOPE), now = { Clock.System.now().toEpochMilliseconds() },
             // the releases of the server: the content of the chosen subjects is downloaded when newer
             afterSync = { releases -> get<ContentUpdater>().onReleases(releases) },
         )
@@ -204,8 +207,9 @@ val sharedModule = module {
             packs = get(),
             source = WorkerPackSource(ContentConfig.LINK_URL, get(), HttpClient()),
             network = getOrNull<NetworkState>() ?: NetworkState { false },
-            chosenSubjects = { profiles.profile.first()?.subjects?.map { it.subjectId }.orEmpty() },
+            chosenSubjects = { profiles.currentProfile()?.subjects?.map { it.subjectId }.orEmpty() },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            now = { Clock.System.now().toEpochMilliseconds() },
         )
     }
     single<AccountSetup> { AccountSetupImpl(get(), get(), get(), get(), get(USER_DATABASE), sync = get()) }
@@ -213,11 +217,9 @@ val sharedModule = module {
     // At every opening: a session of another account left on this account's phone (a deletion proof that never finished)
     // is ended first, then the sessions waiting to be ended are told to the server.
     single<SessionRevoker> {
-        val settings = get<AccountSettings>()
-        val pending = get<PendingRevocation>()
         SessionRevoker {
-            settings.endForeignSession()
-            pending.revokePending()
+            get<AccountSettings>().endForeignSession()
+            get<PendingRevocation>().revokePending()
         }
     }
     // the browser sign-ins in flight (desktop Google): a cancelled deletion proof waits for them

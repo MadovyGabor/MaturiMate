@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.appOnboarding.presentation.subjects
 
+import kotlinx.coroutines.flow.first
 import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarController
 import com.madovygabor.maturimate.features.profileDetails.presentation.SettingsTestBase
@@ -35,6 +36,8 @@ class SubjectsRaceTest : SettingsTestBase() {
         real.saveSubjects(listOf(UserSubject(6, compulsory = false)))
         val release = CompletableDeferred<Unit>()
         val slow = object : UserProfileRepository by real {
+            // the one-shot read follows this fake's profile too
+            override suspend fun currentProfile(): UserProfile? = profile.first()
             override val profile: Flow<UserProfile?> = flow {
                 release.await()
                 emitAll(real.profile)

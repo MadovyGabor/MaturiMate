@@ -18,7 +18,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -70,7 +69,7 @@ class AccountSetupImpl(
         val guest = localUser.isGuest()
         if (!guest) adopt(accountId)
         if (profiles.saveNames(firstName, lastName) is OperationResult.Error) return OperationResult.Error(AuthError.UNKNOWN)
-        val profile = profiles.profile.first() ?: return OperationResult.Error(AuthError.UNKNOWN)
+        val profile = profiles.currentProfile() ?: return OperationResult.Error(AuthError.UNKNOWN)
         val consents = setOf(ConsentType.TERMS, ConsentType.PRIVACY, ConsentType.AGE_16) +
             if (marketing) setOf(ConsentType.MARKETING) else emptySet()
         // a guest who signs up later, from the profile, finished the onboarding long ago: that day stays
@@ -100,7 +99,7 @@ class AccountSetupImpl(
             is OperationResult.Error -> return OperationResult.Error(result.error)
         }
         if (remote == null || !remote.isSetUp) {
-            val local = profiles.profile.first()
+            val local = profiles.currentProfile()
             return OperationResult.Success(SignedInAccount(onboardingFinished = local?.isOnboardingCompleted == true, profile = local, isSetUp = false))
         }
         return signInSetUp(accountId, remote)
@@ -114,7 +113,7 @@ class AccountSetupImpl(
             return OperationResult.Error(AuthError.UNKNOWN)
         }
         // read after the writes, so the answers are these and not older ones
-        return OperationResult.Success(SignedInAccount(onboardingFinished = true, profile = profiles.profile.first(), isSetUp = true))
+        return OperationResult.Success(SignedInAccount(onboardingFinished = true, profile = profiles.currentProfile(), isSetUp = true))
     }
 
     /**
@@ -126,7 +125,7 @@ class AccountSetupImpl(
         val outcome = sync.sync(SyncReason.AFTER_SIGN_IN)
         if (outcome is SyncOutcome.Failed) return OperationResult.Error(AuthError.NETWORK)
         // read after the sync, so the answers are the account's
-        return OperationResult.Success(SignedInAccount(onboardingFinished = true, profile = profiles.profile.first(), isSetUp = true))
+        return OperationResult.Success(SignedInAccount(onboardingFinished = true, profile = profiles.currentProfile(), isSetUp = true))
     }
 
     private fun adopt(accountId: String) = localUser.adoptAccount(accountId)

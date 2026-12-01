@@ -40,9 +40,17 @@ class AccountSettingsImplProfileTest : AccountSettingsImplTestBase() {
     }
 
     @Test
-    fun thePasswordChangesWithTheEmailedCodeAndAStrongNewOne() = runBlocking {
+    fun thePasswordChangesWithoutCodeOnAFreshSessionAndRequiresCodeWhenDemanded() = runBlocking {
         val auth = Auth()
         val settings = settings(auth)
+        // fresh session: succeeds with null code
+        assertEquals(OperationResult.Success(Unit), settings.changePassword("Old12345", null, "New12345"))
+        assertEquals("New12345", auth.newPassword)
+
+        // old session: server demands reauthentication
+        auth.requireReauth = true
+        auth.newPassword = null
+        assertEquals(OperationResult.Error(AuthError.REAUTHENTICATION_REQUIRED), settings.changePassword("Old12345", null, "New12345"))
         assertEquals(OperationResult.Success(Unit), settings.sendPasswordCode())
         assertEquals(1, auth.codesSent)
 
@@ -53,7 +61,6 @@ class AccountSettingsImplProfileTest : AccountSettingsImplTestBase() {
         assertNull(auth.newPassword)
         assertEquals(OperationResult.Success(Unit), settings.changePassword("Old12345", " 123456 ", "New12345"))
         assertEquals("New12345", auth.newPassword)
-        // the old password is checked by the server, never as a sign-in of this phone: the session stays as it is
         assertEquals(0, auth.signIns)
     }
 
@@ -134,8 +141,8 @@ class AccountSettingsImplProfileTest : AccountSettingsImplTestBase() {
         val saver = ExportSaver { name, text -> saved = name to text; "/home/anna/$name" }
         val settings = AccountSettingsImpl(Auth(), profiles, localUser, dbDispatcher, account = Server(), exportSaver = saver, today = { "2026-11-12" })
 
-        assertEquals(OperationResult.Success("/home/anna/maturimate-adataim-2026-11-12.json"), settings.exportData())
-        assertEquals("maturimate-adataim-2026-11-12.json", saved?.first)
+        assertEquals(OperationResult.Success("/home/anna/maturimate-export-2026-11-12.json"), settings.exportData())
+        assertEquals("maturimate-export-2026-11-12.json", saved?.first)
         // the same data, one field per line, so a person can read the file
         val text = saved!!.second
         assertEquals(Json.parseToJsonElement(EXPORT), Json.parseToJsonElement(text))

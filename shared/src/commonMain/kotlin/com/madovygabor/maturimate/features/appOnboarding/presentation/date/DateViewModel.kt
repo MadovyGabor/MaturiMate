@@ -4,7 +4,6 @@ import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarContr
 import com.madovygabor.maturimate.features.appOnboarding.presentation.OnboardingQuestionViewModel
 import com.madovygabor.maturimate.features.userProfile.domain.ExamDates
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
-import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -23,7 +22,7 @@ class DateViewModel(
 ) : OnboardingQuestionViewModel<LocalDate>(
     snackbarController,
     load = {
-        repository.profile.first()?.graduationDate?.takeIf { ExamDates.isValid(it, today) }
+        repository.currentProfile()?.graduationDate?.takeIf { ExamDates.isValid(it, today) }
             ?: ExamDates.nextSpringExams(today).first()
     },
     save = repository::saveGraduationDate,

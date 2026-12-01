@@ -18,14 +18,19 @@ import com.madovygabor.maturimate.features.userProfile.domain.UserRole
 import com.madovygabor.maturimate.features.userProfile.domain.UserSubject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -45,14 +50,42 @@ class UserProfileRepositoryImpl(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val timeZone: () -> String = { TimeZone.currentSystemDefault().id },
     private val now: () -> Instant = { Clock.System.now() },
+    private val shareScope: CoroutineScope? = null,
 ) : UserProfileRepository {
 
     private val queries get() = database.profileQueries
 
-    // follows the local user, so the profile moves along when a guest signs up or signs in
+    // follows the local user, so the profile moves along when a guest signs up or signs in;
+    // when shareScope is provided, all active collectors share one SQLDelight subscription
     @OptIn(ExperimentalCoroutinesApi::class)
-    override val profile: Flow<UserProfile?> = localUser.userIdFlow(dispatcher).flatMapLatest { userId -> profileOf(userId) }
-        .flowOn(dispatcher)
+    private fun coldProfile(): Flow<UserProfile?> =
+        localUser.userIdFlow(dispatcher).flatMapLatest { userId -> profileOf(userId) }.flowOn(dispatcher)
+
+    override val profile: Flow<UserProfile?> = if (shareScope == null) {
+        coldProfile()
+    } else {
+        coldProfile()
+            .map { Result.success(it) }
+            .catch { e ->
+                if (e is CancellationException) throw e
+                emit(Result.failure(e))
+            }
+            .shareIn(
+                shareScope,
+                SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L, replayExpirationMillis = 0L),
+                replay = 1,
+            )
+            .map { it.getOrThrow() }
+    }
+
+    // straight from the database, on its dispatcher: a read after a write sees that write (the shared flow may not yet)
+    override suspend fun currentProfile(): UserProfile? = withContext(dispatcher) {
+        val userId = localUser.userId()
+        queries.selectUserProfile(userId).executeAsOneOrNull()?.toDomain(
+            role = queries.selectRoles(userId).executeAsList().firstNotNullOfOrNull { UserRole.fromId(it.role_id) },
+            subjects = queries.selectSubjects(userId).executeAsList().map { it.toDomain() },
+        )
+    }
 
     private fun profileOf(userId: String): Flow<UserProfile?> = flow {
         val profileRow = queries.selectUserProfile(userId).asFlow().mapToOneOrNull(dispatcher)
@@ -91,12 +124,29 @@ class UserProfileRepositoryImpl(
         queries.updateUiLanguage(language.name, userId)
     }
 
+    /**
+     * The subjects offered depend on the role too (a teacher gets the subjects of both school languages, a student only
+     * the compulsory ones of the own school), so a real change of the role removes the subjects the same way a change of
+     * the language does. The role is only set in the onboarding, where the subjects step follows and asks again. A first
+     * role (none stored yet) or the same role leaves the subjects alone.
+     */
     override suspend fun saveRole(role: UserRole) = save { userId ->
+        val stored = queries.selectRoles(userId).executeAsList().firstNotNullOfOrNull { UserRole.fromId(it.role_id) }
+        if (stored != null && stored != role) queries.deleteSubjects(userId)
         queries.deleteOnboardingRoles(userId)
         queries.insertRole(User_role(userId, role.id, now().toEpochMilliseconds()))
     }
 
-    override suspend fun saveSubjects(subjects: List<UserSubject>) = save { userId ->
+    override suspend fun saveSubjects(subjects: List<UserSubject>) = save { userId -> writeSubjects(userId, subjects) }
+
+    // one transaction: the role and its subjects together, or nothing (a failure leaves the old role and subjects)
+    override suspend fun saveRoleAndSubjects(role: UserRole, subjects: List<UserSubject>) = save { userId ->
+        queries.deleteOnboardingRoles(userId)
+        queries.insertRole(User_role(userId, role.id, now().toEpochMilliseconds()))
+        writeSubjects(userId, subjects)
+    }
+
+    private fun writeSubjects(userId: String, subjects: List<UserSubject>) {
         queries.deleteSubjects(userId)
         val addedAt = now().toEpochMilliseconds()
         // added_at keeps the order of the list

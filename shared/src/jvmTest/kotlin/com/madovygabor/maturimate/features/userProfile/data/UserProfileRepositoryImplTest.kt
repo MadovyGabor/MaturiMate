@@ -12,10 +12,16 @@ import com.madovygabor.maturimate.features.userProfile.domain.UserProfile
 import com.madovygabor.maturimate.features.userProfile.domain.SubjectLevel
 import com.madovygabor.maturimate.features.userProfile.domain.UserRole
 import com.madovygabor.maturimate.features.userProfile.domain.UserSubject
+import com.madovygabor.maturimate.testutil.testDbDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -230,6 +236,35 @@ class UserProfileRepositoryImplTest {
     }
 
     @Test
+    fun aRealRoleChangeRemovesTheSubjectsAndTheRemovalSyncs() = runBlocking {
+        repository.saveTeachingLanguage(TeachingLanguage.SK).ok()
+        repository.saveRole(UserRole.TEACHER).ok()
+        saveTwoSubjects()
+        driver.execute(null, "UPDATE user_subject SET updated_at = 1", 0)
+
+        repository.saveRole(UserRole.STUDENT).ok()
+
+        assertEquals(UserRole.STUDENT, current().role)
+        assertEquals(emptyList(), current().subjects)
+        val changed = database.syncQueries.selectChangedSubjects("guest-1", 1).executeAsList()
+        assertEquals(listOf(1L, 4L), changed.map { it.subject_id }.sorted())
+        assertTrue(changed.all { it.removed_at != null })
+    }
+
+    @Test
+    fun theSameRoleKeepsTheSubjects() = runBlocking {
+        repository.saveTeachingLanguage(TeachingLanguage.SK).ok()
+        repository.saveRole(UserRole.STUDENT).ok()
+        saveTwoSubjects()
+        driver.execute(null, "UPDATE user_subject SET updated_at = 1", 0)
+
+        repository.saveRole(UserRole.STUDENT).ok()
+
+        assertEquals(listOf(1L, 4L), current().subjects.map { it.subjectId })
+        assertTrue(database.syncQueries.selectChangedSubjects("guest-1", 1).executeAsList().isEmpty())
+    }
+
+    @Test
     fun valuesTheAppCannotReadFallBackInsteadOfFailingTheProfile() = runBlocking {
         repository.saveTeachingLanguage(TeachingLanguage.SK).ok()
         repository.saveSubjects(listOf(UserSubject(3, compulsory = true, level = SubjectLevel.B2))).ok()
@@ -259,5 +294,62 @@ class UserProfileRepositoryImplTest {
         assertFalse(current().reminderEnabled)
         // the time is kept to offer it again
         assertEquals(LocalTime(7, 30), current().reminderTime)
+    }
+
+    @Test
+    fun sharedProfileDeliversUpdatesAndAccountSwitchesToAllCollectors() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + testDbDispatcher())
+        try {
+            val shared = UserProfileRepositoryImpl(
+                database, localUser, testDbDispatcher(),
+                timeZone = { "Europe/Budapest" },
+                now = { Instant.fromEpochMilliseconds(7_000) },
+                shareScope = scope,
+            )
+            shared.saveDailyGoal(10).ok()
+            val firstGoal = async { shared.profile.first { it?.dailyGoalMinutes == 15 } }
+            val secondGoal = async { shared.profile.first { it?.dailyGoalMinutes == 15 } }
+
+            shared.saveDailyGoal(15).ok()
+
+            assertEquals(15, withTimeout(5_000) { firstGoal.await() }?.dailyGoalMinutes)
+            assertEquals(15, withTimeout(5_000) { secondGoal.await() }?.dailyGoalMinutes)
+
+            localUser.adoptAccount("account-42")
+            val switched = withTimeout(5_000) { shared.profile.first { it?.dailyGoalMinutes == 15 } }
+            assertEquals(15, switched?.dailyGoalMinutes)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun aReadAfterAWriteSeesTheWriteWhileAnObserverKeepsTheSharedProfileOpen() = runBlocking {
+        val db = testDbDispatcher()
+        val scope = CoroutineScope(SupervisorJob() + db)
+        try {
+            val shared = UserProfileRepositoryImpl(
+                database, localUser, db,
+                timeZone = { "Europe/Budapest" },
+                now = { Instant.fromEpochMilliseconds(7_000) },
+                shareScope = scope,
+            )
+            shared.saveDailyGoal(10).ok()
+            // an observer for the whole test, as AppViewModel is in the app: the shared profile keeps its last value
+            val observer = scope.launch { shared.profile.collect {} }
+            withTimeout(5_000) { shared.profile.first { it?.dailyGoalMinutes == 10 } }
+
+            // the write and the read on the database's own thread, with no pause in between (as AccountSetupImpl does):
+            // the shared flow cannot have read the new row yet, the one-shot read must
+            val read = withContext(db) {
+                shared.saveDailyGoal(20).ok()
+                shared.currentProfile()
+            }
+
+            assertEquals(20, read?.dailyGoalMinutes)
+            observer.cancel()
+        } finally {
+            scope.cancel()
+        }
     }
 }

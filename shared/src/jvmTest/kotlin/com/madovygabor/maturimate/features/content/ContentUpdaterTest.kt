@@ -1,5 +1,10 @@
 package com.madovygabor.maturimate.features.content
 
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import com.madovygabor.maturimate.core.database.ContentManifest
 import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.features.content.data.AccessTokens
@@ -23,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ContentUpdaterTest {
@@ -64,8 +70,9 @@ class ContentUpdaterTest {
         failWith?.let { OperationResult.Error(it) } ?: OperationResult.Success(ByteArray(r.sizeBytes.toInt()))
     }
 
+    private var currentNow = 10_000L
     private fun updater(packs: FakePacks, subjects: List<Long> = listOf(1, 2), metered: Boolean = false) =
-        ContentUpdater(packs, source, NetworkState { metered }, chosenSubjects = { subjects }, mobileDataAskBytes = 1500)
+        ContentUpdater(packs, source, NetworkState { metered }, chosenSubjects = { subjects }, mobileDataAskBytes = 1500, now = { currentNow })
 
     @Test
     fun theOnlyPacksPlannedAreNewerOrReplaceAStarterOfAChosenSubjectAndThisSchema() = runBlocking {
@@ -232,5 +239,79 @@ class ContentUpdaterTest {
         assertEquals(OperationResult.Error<ByteArray, ContentError>(ContentError.CORRUPT), short.download(release(1)))
         val unset = WorkerPackSource("", Tokens(), HttpClient(MockEngine { respond("") }))
         assertEquals(OperationResult.Error<ByteArray, ContentError>(ContentError.NOT_CONFIGURED), unset.download(release(1)))
+    }
+
+    @Test
+    fun lastSuccessAtIsRecordedOnSuccessAndPreservedAcrossFailures() = runBlocking {
+        val packs = FakePacks(mutableMapOf(1L to SubjectContentInfo(isStarter = false, contentVersion = 2026111201)))
+        val u = updater(packs, subjects = listOf(1))
+
+        u.refresh()
+        assertEquals(2026111201L, u.state.value.installedVersion)
+        assertNull(u.state.value.lastSuccessAt)
+
+        currentNow = 50_000L
+        u.onReleases(listOf(release(1, 2026111201)))
+        assertEquals(50_000L, u.state.value.lastSuccessAt)
+
+        currentNow = 90_000L
+        failWith = ContentError.NETWORK
+        u.onReleases(listOf(release(1, 2026120101)))
+        assertEquals(ContentError.NETWORK, u.state.value.lastError)
+        assertEquals(50_000L, u.state.value.lastSuccessAt)
+    }
+
+    @Test
+    fun onCheckFailedRecordsErrorWithoutOverwritingLastSuccess() = runBlocking {
+        val packs = FakePacks(mutableMapOf(1L to SubjectContentInfo(isStarter = false, contentVersion = 2026111201)))
+        val u = updater(packs, subjects = listOf(1))
+        currentNow = 50_000L
+        u.onReleases(listOf(release(1, 2026111201)))
+
+        u.onCheckFailed(ContentError.NETWORK)
+        assertEquals(ContentError.NETWORK, u.state.value.lastError)
+        assertEquals(50_000L, u.state.value.lastSuccessAt)
+    }
+
+    @Test
+    fun onReleasesAllowMobileDataDownloadsOverCellular() = runBlocking {
+        val packs = FakePacks(mutableMapOf(1L to SubjectContentInfo(isStarter = false, contentVersion = 2026111201)))
+        val u = updater(packs, subjects = listOf(1), metered = true)
+        u.onReleases(listOf(release(1, 2026120101, size = 2000L)), allowMobileData = false)
+        assertTrue(u.state.value.needsMobileData)
+
+        u.onReleases(listOf(release(1, 2026120101, size = 2000L)), allowMobileData = true)
+        assertFalse(u.state.value.needsMobileData)
+        assertEquals(2026120101L, packs.installed[1L]?.contentVersion)
+    }
+
+    @Test
+    fun aDownloadAfterASyncIsNotSkippedWhileTheSettingsReadTheInstalledVersion() = runBlocking {
+        val packs = FakePacks()
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        // the first read of the chosen subjects (the settings' refresh) is slow; the others answer at once
+        val updater = ContentUpdater(packs, source, NetworkState { false }, chosenSubjects = {
+            if (calls++ == 0) gate.await()
+            listOf(1L)
+        }, mobileDataAskBytes = 1500, now = { currentNow })
+
+        val refreshing = launch(Dispatchers.Default) { updater.refresh() }
+        withTimeout(5_000) { while (calls == 0) delay(5) }
+        // a sync ends meanwhile and hands over its releases
+        updater.onReleases(listOf(release(1)))
+        gate.complete(Unit)
+        refreshing.join()
+
+        assertEquals(listOf(1L), downloads)
+    }
+
+    @Test
+    fun aFailedCheckWhileADownloadRunsDoesNotStopIt() = runBlocking {
+        val packs = FakePacks()
+        val updater = updater(packs, subjects = listOf(1))
+        updater.onCheckFailed(ContentError.NETWORK)
+        updater.onReleases(listOf(release(1)))
+        assertEquals(listOf(1L), downloads)
     }
 }

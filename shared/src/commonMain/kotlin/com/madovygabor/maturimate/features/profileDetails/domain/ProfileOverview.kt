@@ -10,7 +10,6 @@ import com.madovygabor.maturimate.features.learning.domain.StudyTracker
 import com.madovygabor.maturimate.features.learning.domain.model.SubjectBreakdown
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
-import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.time.ExperimentalTime
@@ -67,7 +66,7 @@ class ProfileOverview(
             is OperationResult.Success -> result.data
             is OperationResult.Error -> return OperationResult.Error(result.error)
         }
-        val user = profile.profile.first()
+        val user = profile.currentProfile()
         // the user's subjects in the order of the catalogue, as on the subjects tab
         val subjects = user?.subjects.orEmpty()
             .mapNotNull { CatalogSubject.byId(it.subjectId) }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarController
+import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarKind
 import com.madovygabor.maturimate.features.appOnboarding.presentation.profileSetup.error.toUiText
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.domain.SubjectLevel
@@ -13,7 +14,6 @@ import com.madovygabor.maturimate.features.userProfile.domain.UserSubject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.madovygabor.maturimate.core.presentation.utils.readOrNull
@@ -58,7 +58,7 @@ class SubjectsViewModel(
 
     init {
         viewModelScope.launch {
-            val profile = readOrNull { repository.profile.first() }
+            val profile = readOrNull { repository.currentProfile() }
             val role = profile?.role
             val saved = profile?.subjects.orEmpty().mapNotNull { CatalogSubject.byId(it.subjectId) }
             val offered = CatalogSubject.offeredTo(role, profile?.teachingLanguage)
@@ -112,7 +112,7 @@ class SubjectsViewModel(
         viewModelScope.launch {
             when (val result = repository.saveSubjects(subjects)) {
                 is OperationResult.Success -> onSaved(current.role)
-                is OperationResult.Error -> snackbarController.showSnackbar(message = result.error.toUiText())
+                is OperationResult.Error -> snackbarController.showSnackbar(message = result.error.toUiText(), kind = SnackbarKind.ERROR)
             }
             _state.update { it.copy(saving = false) }
         }

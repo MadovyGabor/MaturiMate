@@ -2,6 +2,7 @@ package com.madovygabor.maturimate.features.profileDetails.presentation
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.madovygabor.maturimate.core.database.LocalUserProvider
@@ -15,8 +16,11 @@ import com.madovygabor.maturimate.features.auth.domain.AccountUser
 import com.madovygabor.maturimate.features.auth.domain.AuthError
 import com.madovygabor.maturimate.features.auth.domain.AuthRepository
 import com.madovygabor.maturimate.features.auth.domain.DeletionProof
+import com.madovygabor.maturimate.features.content.domain.ContentUpdater
 import com.madovygabor.maturimate.features.learning.domain.LearningError
 import com.madovygabor.maturimate.features.learning.domain.ProgressRepository
+import com.madovygabor.maturimate.features.sync.domain.SyncEngine
+import com.madovygabor.maturimate.features.sync.domain.SyncTriggers
 import com.madovygabor.maturimate.features.userProfile.data.UserProfileRepositoryImpl
 import com.madovygabor.maturimate.features.userProfile.domain.ExamDateRepository
 import com.madovygabor.maturimate.features.userProfile.domain.OfficialExamDate
@@ -42,7 +46,7 @@ internal class GuestPhone(private val guest: Boolean) : com.madovygabor.maturima
     override suspend fun isGuestPhone() = guest
     override suspend fun saveNames(firstName: String, lastName: String) = ok
     override suspend fun sendPasswordCode() = ok
-    override suspend fun changePassword(oldPassword: String, code: String, newPassword: String) = ok
+    override suspend fun changePassword(oldPassword: String, code: String?, newPassword: String) = ok
     override suspend fun signOut(force: Boolean) = ok
 }
 
@@ -71,7 +75,7 @@ internal class FakeAccount : AccountSettings {
     var exportResult: OperationResult<String, AuthError> = OperationResult.Success("maturimate.json")
     var codesSent = 0
     /** The old password, the code and the new password of the last change. */
-    @Volatile var changed: Triple<String, String, String>? = null
+    @Volatile var changed: Triple<String, String?, String>? = null
     var deletes = 0
     val proofs = mutableListOf<DeletionProof>()
     var exportedAsShare: Boolean? = null
@@ -82,7 +86,7 @@ internal class FakeAccount : AccountSettings {
     override suspend fun isGuestPhone() = false
     override suspend fun saveNames(firstName: String, lastName: String) = namesResult
     override suspend fun sendPasswordCode(): OperationResult<Unit, AuthError> { codesSent++; return codeResult }
-    override suspend fun changePassword(oldPassword: String, code: String, newPassword: String): OperationResult<Unit, AuthError> {
+    override suspend fun changePassword(oldPassword: String, code: String?, newPassword: String): OperationResult<Unit, AuthError> {
         changed = Triple(oldPassword, code, newPassword)
         return changeResult
     }
@@ -139,7 +143,23 @@ abstract class SettingsTestBase {
         progress: ProgressRepository = progress(OperationResult.Success(Unit)),
         snackbar: SnackbarController = SnackbarController(),
         examDates: ExamDateRepository = NoExamDates,
-    ) = SettingsViewModel(repository, auth, account, progress, snackbar, examDates, fixedToday = today)
+        syncEngine: SyncEngine? = null,
+        syncTriggers: SyncTriggers? = null,
+        contentUpdater: ContentUpdater? = null,
+        manualFeedbackMs: Long = 0L,
+    ) = SettingsViewModel(
+        repository = repository,
+        auth = auth,
+        accountSettings = account,
+        progress = progress,
+        snackbar = snackbar,
+        examDates = examDates,
+        syncEngine = syncEngine,
+        syncTriggers = syncTriggers,
+        contentUpdater = contentUpdater,
+        fixedToday = today,
+        manualFeedbackMs = manualFeedbackMs,
+    )
 
     internal suspend fun SettingsViewModel.loaded() = state.awaitFirst { it?.profile?.role != null }!!
 
@@ -165,6 +185,9 @@ abstract class SettingsTestBase {
 
     internal fun ComposeUiTest.waitForText(text: String) =
         waitUntil(timeoutMillis = TEST_TIMEOUT.inWholeMilliseconds) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    internal fun ComposeUiTest.waitForContentDescription(text: String) =
+        waitUntil(timeoutMillis = TEST_TIMEOUT.inWholeMilliseconds) { onAllNodesWithContentDescription(text).fetchSemanticsNodes().isNotEmpty() }
 
     internal fun said(res: org.jetbrains.compose.resources.StringResource, vararg args: Any) = UiText.StringRes(res, arrayOf(*args))
 }

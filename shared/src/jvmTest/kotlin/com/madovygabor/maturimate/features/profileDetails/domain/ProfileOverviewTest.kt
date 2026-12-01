@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.profileDetails.domain
 
+import kotlinx.coroutines.flow.first
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.madovygabor.maturimate.core.database.LocalUserProvider
 import com.madovygabor.maturimate.core.database.foreignKeysOn
@@ -74,6 +75,8 @@ class ProfileOverviewTest {
     private val tracker = StudyTracker(progress, { StudySettings(10, TimeZone.UTC) }) { clock }
 
     private fun profileOf(firstName: String?) = object : UserProfileRepository by unsupported() {
+        // the one-shot read follows this fake's profile too
+        override suspend fun currentProfile(): UserProfile? = profile.first()
         override val profile = flowOf<UserProfile?>(
             UserProfile(
                 teachingLanguage = TeachingLanguage.HU, role = null, graduationDate = null, uiLanguage = TeachingLanguage.HU,
