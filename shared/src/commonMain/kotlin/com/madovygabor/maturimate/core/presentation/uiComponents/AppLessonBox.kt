@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Info
@@ -78,7 +77,7 @@ fun AppLessonBox(
                 Box(Modifier.width(MaterialTheme.layout.accentBar).fillMaxHeight().background(barColor))
             }
             Column(
-                modifier = Modifier.padding(horizontal = spacing.space3, vertical = spacing.space3),
+                modifier = Modifier.weight(1f).padding(horizontal = spacing.space3, vertical = spacing.space3),
                 verticalArrangement = Arrangement.spacedBy(spacing.space2),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.space1)) {

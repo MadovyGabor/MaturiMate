@@ -9,4 +9,4 @@ A box inside a lesson page: a small label and a short text. The kind of the box 
 - **Warning:** `error-container` with a warning icon.
 - **Quote:** `surface-container-low`, a `secondary` bar of `accent-bar` (4 dp) at the left edge and a quote icon (`FormatQuote`), with `on-background` text.
 - `radius-md` corners, `space-3` padding. The label is `label-small` in capitals; the text is the `reading` style. The kind is shown by the label (and the icon), not by color alone.
-- Compose: `AppLessonBox` in `core/presentation/uiComponents/AppLessonBox.kt`; the text is drawn by `AppRichText` (`**bold**`, `*italic*`, lists).
+- Compose: `AppLessonBox` in `core/presentation/uiComponents/AppLessonBox.kt`; the inner column uses `weight(1f)` beside optional accent bars and draws the text with `AppRichText` (`**bold**`, `*italic*`, lists).

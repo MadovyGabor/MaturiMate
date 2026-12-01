@@ -12,8 +12,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.madovygabor.maturimate.core.presentation.theme.layout
 
 /**
@@ -35,7 +35,7 @@ fun AppProgressRing(
     Box(
         modifier = modifier
             .size(MaterialTheme.layout.progressRing)
-            .semantics { contentDescription = description },
+            .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(MaterialTheme.layout.progressRing)) {

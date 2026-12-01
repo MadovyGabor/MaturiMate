@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 
@@ -72,7 +73,7 @@ fun AppProgressCard(
     if (onClick != null) {
         Surface(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().focusRing(MaterialTheme.shapes.large),
             shape = MaterialTheme.shapes.large,
             color = colors.surfaceContainerLow,
             contentColor = colors.onBackground,

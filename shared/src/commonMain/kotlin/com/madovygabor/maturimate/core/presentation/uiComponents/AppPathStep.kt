@@ -33,10 +33,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
+import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.learning_step_locked
+import org.jetbrains.compose.resources.stringResource
 
 /** The look of a step of a learning path. A final test uses [TEST]. */
 enum class PathStepStyle { LESSON, MINI, TEST }
@@ -83,13 +89,16 @@ fun AppPathStep(
             }
             PathNode(style, state, nodeSize, halo = spacing.space2)
         }
+        val lockedState = if (state == PathStepState.TODO) stringResource(Res.string.learning_step_locked) else null
         Surface(
             modifier = Modifier
                 .weight(1f)
                 .alpha(if (state == PathStepState.TODO) 0.6f else 1f)
                 .padding(start = spacing.space3, top = spacing.space2, bottom = spacing.space2)
+                .focusRing(MaterialTheme.shapes.medium)
                 .clip(MaterialTheme.shapes.medium)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { if (lockedState != null) stateDescription = lockedState },
             shape = MaterialTheme.shapes.medium,
             color = when (style) {
                 PathStepStyle.LESSON -> colors.surfaceContainerLow
