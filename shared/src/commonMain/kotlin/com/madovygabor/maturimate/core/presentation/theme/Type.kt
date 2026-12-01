@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.literata_bold
 import maturimate.shared.generated.resources.literata_regular
 import maturimate.shared.generated.resources.literata_semibold
 import maturimate.shared.generated.resources.manrope_bold
@@ -25,6 +26,7 @@ import org.jetbrains.compose.resources.Font
 fun serifFontFamily() = FontFamily(
     Font(Res.font.literata_regular, FontWeight.Normal),
     Font(Res.font.literata_semibold, FontWeight.SemiBold),
+    Font(Res.font.literata_bold, FontWeight.Bold),
 )
 
 /** Manrope: the interface. */

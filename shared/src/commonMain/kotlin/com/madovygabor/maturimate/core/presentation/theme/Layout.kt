@@ -77,7 +77,7 @@ data class Layout(
     /** Width of a gap filled by typing. */
     val gapFieldWidth: Dp = 128.dp,
     /** Height of a gap in a sentence, filled from a list or by typing. */
-    val gapSlotHeight: Dp = 40.dp,
+    val gapSlotHeight: Dp = 48.dp,
     /** Height of one box of the 6-digit code field. */
     val codeBoxHeight: Dp = 64.dp,
     /** Widest box of the 6-digit code field; the six boxes share the row and shrink on a narrow phone. */

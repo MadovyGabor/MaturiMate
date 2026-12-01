@@ -6,8 +6,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontListFontFamily
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -17,6 +21,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /**
  * Checks that the theme colors, type styles, radii, spacing steps and layout values match docs/design-system/tokens.json, the source of the
@@ -247,6 +253,26 @@ class DesignTokensSyncTest {
         val reduced = Motion(reduced = true)
         assertEquals(0, reduced.duration(reduced.durationShort))
         assertEquals(0, reduced.duration(reduced.durationMedium))
+    }
+
+    @Test
+    fun gapSlotHeightMeetsTouchTarget() {
+        val layout = Layout()
+        assertTrue(layout.gapSlotHeight >= layout.touchTarget)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun serifFontFamilyRegistersBoldWeight() = runComposeUiTest {
+        lateinit var family: FontFamily
+        setContent { family = serifFontFamily() }
+        waitForIdle()
+
+        val listFamily = assertIs<FontListFontFamily>(family)
+        val weights = listFamily.fonts.map { it.weight }.toSet()
+        assertTrue(FontWeight.Normal in weights)
+        assertTrue(FontWeight.SemiBold in weights)
+        assertTrue(FontWeight.Bold in weights)
     }
 
     private fun tokenList(family: String): Map<String, JsonObject> =
