@@ -24,11 +24,14 @@ import com.madovygabor.maturimate.testutil.awaitFirst
 import com.madovygabor.maturimate.testutil.runOnMain
 import com.madovygabor.maturimate.testutil.testDbDispatcher
 import com.madovygabor.maturimate.testutil.unsupported
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -60,7 +63,13 @@ class LessonViewModelTest {
     private val content = ContentRepositoryImpl({ database }, dbDispatcher)
     private val saved = mutableListOf<UnitProgress>()
 
-    private fun progress(existing: List<UnitProgress> = emptyList(), saveFails: Boolean = false) =
+    private var completeCount = 0
+
+    private fun progress(
+        existing: List<UnitProgress> = emptyList(),
+        saveFails: Boolean = false,
+        completeGate: CompletableDeferred<Unit>? = null,
+    ) =
         object : ProgressRepository by unsupported<ProgressRepository>() {
             override suspend fun unitProgress(): OperationResult<List<UnitProgress>, LearningError> = OperationResult.Success(existing)
             override suspend fun unitProgressOf(learningUnitId: Long): OperationResult<UnitProgress?, LearningError> =
@@ -68,6 +77,21 @@ class LessonViewModelTest {
             override suspend fun saveUnitProgress(progress: UnitProgress): OperationResult<Unit, LearningError> =
                 if (saveFails) OperationResult.Error(LearningError.DATABASE_ERROR)
                 else { saved += progress; OperationResult.Success(Unit) }
+            override suspend fun markUnitOpened(learningUnitId: Long, startedAt: Instant): OperationResult<Unit, LearningError> {
+                if (saveFails) return OperationResult.Error(LearningError.DATABASE_ERROR)
+                if ((existing + saved).none { it.learningUnitId == learningUnitId }) {
+                    saved += UnitProgress(learningUnitId, UnitProgressStatus.IN_PROGRESS, startedAt = startedAt, completedAt = null)
+                }
+                return OperationResult.Success(Unit)
+            }
+            override suspend fun completeLesson(learningUnitId: Long, completedAt: Instant): OperationResult<Unit, LearningError> {
+                completeCount++
+                completeGate?.await()
+                if (saveFails) return OperationResult.Error(LearningError.DATABASE_ERROR)
+                val earlierStart = (existing + saved).firstOrNull { it.learningUnitId == learningUnitId }?.startedAt
+                saved += UnitProgress(learningUnitId, UnitProgressStatus.COMPLETED, startedAt = earlierStart ?: completedAt, completedAt = completedAt)
+                return OperationResult.Success(Unit)
+            }
         }
 
     private fun viewModel(unitId: Long = 50, progress: ProgressRepository = progress(), snackbar: SnackbarController = SnackbarController()) =
@@ -189,5 +213,89 @@ class LessonViewModelTest {
     fun aTestOrAnUnknownUnitIsNotALesson() = runOnMain {
         assertIs<LessonUiState.Failed>(viewModel(unitId = 51).state.awaitFirst { it !is LessonUiState.Loading })
         assertIs<LessonUiState.Failed>(viewModel(unitId = 999).state.awaitFirst { it !is LessonUiState.Loading })
+    }
+
+    @Test
+    fun doubleTapFinishSavesOnceAndExposesFinishingState() = runOnMain {
+        val gate = CompletableDeferred<Unit>()
+        val vm = viewModel(progress = progress(completeGate = gate))
+        vm.ready()
+
+        vm.finish()
+        assertTrue((vm.state.value as LessonUiState.Ready).finishing)
+        vm.finish()
+
+        gate.complete(Unit)
+        assertEquals(51L, vm.finished.awaitFirst())
+        assertEquals(1, completeCount)
+    }
+
+    @Test
+    fun pauseAndResumeExcludeBackgroundTimeAndOnCloseFlushesRemainingSeconds() = runOnMain {
+        val userDatabase = UserDatabase(
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }
+        )
+        val real = ProgressRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), testDbDispatcher())
+        var millis = 0L
+        val time = { Instant.fromEpochMilliseconds(millis) }
+        val tracker = StudyTracker(real, { StudySettings(1, TimeZone.UTC) }, time)
+        val vm = LessonViewModel(50, content, real, SnackbarController(), tracker, time)
+        vm.ready()
+
+        millis += 25_000
+        vm.onPause()
+        millis += 3_600_000
+        vm.onResume()
+        millis += 15_000
+
+        var closed = 0
+        val closedSignal = CompletableDeferred<Unit>()
+        vm.onClose {
+            closed++
+            closedSignal.complete(Unit)
+        }
+        vm.onClose { closed++ }
+        closedSignal.await()
+
+        assertEquals(1, closed)
+        assertEquals(40, (tracker.today() as OperationResult.Success).data.secondsStudied)
+    }
+
+    @Test
+    fun restoreIndexAppliesToLoadedStateAndClampsBounds() = runOnMain {
+        val vm = viewModel()
+        vm.restoreIndex(99)
+        assertEquals(2, vm.ready().index)
+
+        vm.restoreIndex(1)
+        assertEquals(1, (vm.state.value as LessonUiState.Ready).index)
+    }
+
+    @Test
+    fun loadingResetsStudyClockBeforeReady() = runOnMain {
+        val userDatabase = UserDatabase(
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }
+        )
+        val real = ProgressRepositoryImpl(userDatabase, LocalUserProvider(userDatabase), testDbDispatcher())
+        var millis = 0L
+        val time = { Instant.fromEpochMilliseconds(millis) }
+        val tracker = StudyTracker(real, { StudySettings(1, TimeZone.UTC) }, time)
+        val vm = LessonViewModel(50, content, real, SnackbarController(), tracker, time)
+        vm.ready()
+
+        millis += 50_000
+        vm.load()
+        vm.ready()
+        millis += 12_000
+        var closed = 0
+        val closedSignal = CompletableDeferred<Unit>()
+        vm.onClose {
+            closed++
+            closedSignal.complete(Unit)
+        }
+        closedSignal.await()
+
+        assertEquals(1, closed)
+        assertEquals(12, (tracker.today() as OperationResult.Success).data.secondsStudied)
     }
 }

@@ -1,12 +1,19 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.madovygabor.maturimate.core.presentation.theme.AppTheme
 import com.madovygabor.maturimate.features.learning.domain.model.BlockType
@@ -14,11 +21,15 @@ import com.madovygabor.maturimate.features.learning.domain.model.LessonBlock
 import com.madovygabor.maturimate.features.learning.domain.model.LessonPage
 import kotlinx.coroutines.runBlocking
 import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.common_loading
 import maturimate.shared.generated.resources.common_next
 import maturimate.shared.generated.resources.lesson_box_example
 import maturimate.shared.generated.resources.lesson_close
 import maturimate.shared.generated.resources.lesson_contents
 import maturimate.shared.generated.resources.lesson_finish
+import maturimate.shared.generated.resources.lesson_minutes
+import maturimate.shared.generated.resources.lesson_page_meta
+import maturimate.shared.generated.resources.lesson_page_position
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.test.AfterTest
@@ -127,6 +138,63 @@ class LessonScreenTest {
         show(LessonUiState.Failed, calls)
 
         onNodeWithContentDescription(text(Res.string.lesson_close)).performClick()
+        assertEquals(1, calls.closed)
+    }
+
+    @Test
+    fun loadingStateShowsCloseButton() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val calls = Calls()
+        show(LessonUiState.Loading, calls)
+
+        onNodeWithContentDescription(text(Res.string.lesson_close)).performClick()
+        assertEquals(1, calls.closed)
+    }
+
+    @Test
+    fun finishingStateShowsLoadingIndicatorAndBlocksRepeatedClicks() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val calls = Calls()
+        show(ready(2).copy(finishing = true), calls)
+
+        onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(Res.string.common_loading))).assertIsDisplayed()
+        onNodeWithText(text(Res.string.lesson_finish)).performClick()
+        assertEquals(0, calls.finish)
+    }
+
+    @Test
+    fun contentsMarksOnlyCurrentPageSelected() = runDesktopComposeUiTest(1200, 800) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val calls = Calls()
+        show(ready(0), calls)
+
+        onAllNodesWithText("Mi a szókép?")[0].assertIsSelected()
+    }
+
+    @Test
+    fun keyboardArrowsAndEscapeControlPagesAndClose() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val calls = Calls()
+        show(ready(1), calls)
+        waitForIdle()
+
+        onNodeWithText(
+            runBlocking {
+                getString(
+                    Res.string.lesson_page_meta,
+                    getString(Res.string.lesson_page_position, 2, 3),
+                    getString(Res.string.lesson_minutes, 1),
+                )
+            }
+        ).assertIsDisplayed()
+
+        onRoot().performKeyInput {
+            pressKey(Key.DirectionRight)
+            pressKey(Key.DirectionLeft)
+            pressKey(Key.Escape)
+        }
+        assertEquals(1, calls.next)
+        assertEquals(1, calls.previous)
         assertEquals(1, calls.closed)
     }
 }

@@ -1,6 +1,7 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,17 +34,34 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.madovygabor.maturimate.core.presentation.theme.extendedTypography
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
@@ -69,6 +87,7 @@ import maturimate.shared.generated.resources.lesson_finish
 import maturimate.shared.generated.resources.lesson_minutes
 import maturimate.shared.generated.resources.lesson_next_test
 import maturimate.shared.generated.resources.lesson_page_description
+import maturimate.shared.generated.resources.lesson_page_meta
 import maturimate.shared.generated.resources.lesson_page_n
 import maturimate.shared.generated.resources.lesson_page_position
 import maturimate.shared.generated.resources.lesson_previous
@@ -91,11 +110,34 @@ fun LessonScreen(
     val state by viewModel.state.collectAsState()
     val close by rememberUpdatedState(onClose)
     val openTest by rememberUpdatedState(onOpenTest)
+    var savedIndex by rememberSaveable(unitId) { mutableIntStateOf(0) }
+    var pendingRestore by remember { mutableStateOf(savedIndex > 0) }
+    val readyIndex = (state as? LessonUiState.Ready)?.index
+
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = true,
+        onBackCompleted = { viewModel.onClose(close) },
+    )
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResume()
+        onPauseOrDispose { viewModel.onPause() }
+    }
+    LaunchedEffect(viewModel) {
+        if (pendingRestore) {
+            viewModel.restoreIndex(savedIndex)
+            pendingRestore = false
+        }
+    }
+    LaunchedEffect(readyIndex, pendingRestore) {
+        if (!pendingRestore && readyIndex != null) savedIndex = readyIndex
+    }
     // finishing the lesson saves it, closes the screen and goes on to the test that follows
     LaunchedEffect(viewModel) { viewModel.finished.collect { next -> close(); next?.let { openTest(it) } } }
     LessonContent(
         state = state,
-        onClose = onClose,
+        onClose = { viewModel.onClose(close) },
         onNext = viewModel::next,
         onPrevious = viewModel::previous,
         onGoTo = viewModel::goTo,
@@ -118,98 +160,189 @@ fun LessonContent(
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
     when (state) {
-        LessonUiState.Loading -> Unit
-        LessonUiState.Failed -> Column(Modifier.fillMaxSize().padding(spacing.space4)) {
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.lesson_close)) }
+        LessonUiState.Loading -> BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                        onClose()
+                        true
+                    } else {
+                        false
+                    }
+                },
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = spacing.space6),
-                verticalArrangement = Arrangement.spacedBy(spacing.space3),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .widthIn(max = layout.contentMaxWidth)
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .padding(spacing.space4),
             ) {
-                Text(stringResource(Res.string.learning_load_error), style = MaterialTheme.typography.bodyLarge)
-                AppButton(stringResource(Res.string.learning_retry), onRetry)
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.lesson_close)) }
+                DelayedSpinner(Modifier.fillMaxWidth().padding(vertical = spacing.space6))
             }
         }
-        is LessonUiState.Ready -> BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            val wide = maxWidth >= layout.breakpointExpanded
-            var contentsOpen by remember { mutableStateOf(false) }
-            val swipeDistance = with(LocalDensity.current) { layout.touchTarget.toPx() }
-
-            Row(Modifier.fillMaxSize()) {
-                if (wide) {
-                    Contents(
-                        state = state,
-                        onGoTo = onGoTo,
-                        modifier = Modifier.width(layout.sidePanelWidth).fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(spacing.space4),
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        // a swipe to the left goes to the next page, to the right to the previous one
-                        .pointerInput(state.index) {
-                            var drag = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { drag = 0f },
-                                onDragEnd = { if (drag <= -swipeDistance) onNext() else if (drag >= swipeDistance) onPrevious() },
-                                onHorizontalDrag = { _, amount -> drag += amount },
-                            )
-                        },
-                    contentAlignment = Alignment.TopCenter,
-                ) {
+        LessonUiState.Failed -> BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                        onClose()
+                        true
+                    } else {
+                        false
+                    }
+                },
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = layout.contentMaxWidth)
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .padding(spacing.space4),
+            ) {
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.lesson_close)) }
                 Column(
-                    modifier = Modifier
-                        .widthIn(max = layout.contentMaxWidth)
-                        .fillMaxHeight()
-                        .padding(spacing.space4),
-                    verticalArrangement = Arrangement.spacedBy(spacing.space4),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = spacing.space6),
+                    verticalArrangement = Arrangement.spacedBy(spacing.space3),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    TopBar(state, wide, onClose, onOpenContents = { contentsOpen = true })
-                    Text(
-                        stringResource(Res.string.lesson_page_position, state.index + 1, state.pages.size) +
-                            " · " + stringResource(Res.string.lesson_minutes, state.minutes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    // a page is short enough to fit; if it does not, it scrolls
-                    Column(
-                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(spacing.space4),
-                    ) {
-                        PageContent(state.page)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.space3), verticalAlignment = Alignment.CenterVertically) {
-                        if (!state.isFirst) {
-                            FilledTonalIconButton(onClick = onPrevious, modifier = Modifier.size(layout.touchTarget)) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(Res.string.lesson_previous))
-                            }
-                        }
-                        AppButton(
-                            text = stringResource(
-                                when {
-                                    !state.isLast -> Res.string.common_next
-                                    state.nextTest != null -> Res.string.lesson_next_test
-                                    else -> Res.string.lesson_finish
-                                }
-                            ),
-                            onClick = if (state.isLast) onFinish else onNext,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                    Text(stringResource(Res.string.learning_load_error), style = MaterialTheme.typography.bodyLarge)
+                    AppButton(stringResource(Res.string.learning_retry), onRetry)
                 }
             }
+        }
+        is LessonUiState.Ready -> {
+            val screenFocus = remember { FocusRequester() }
+            var hasFocus by remember { mutableStateOf(false) }
+            LaunchedEffect(state.index) {
+                if (!hasFocus) runCatching { screenFocus.requestFocus() }
+            }
+            var contentsOpen by rememberSaveable { mutableStateOf(false) }
+            val scrollState = rememberScrollState()
+            LaunchedEffect(state.index) { scrollState.scrollTo(0) }
 
-            if (contentsOpen && !wide) {
-                ModalBottomSheet(onDismissRequest = { contentsOpen = false }) {
-                    Contents(
-                        state = state,
-                        onGoTo = { contentsOpen = false; onGoTo(it) },
-                        modifier = Modifier.padding(horizontal = spacing.space4).padding(bottom = spacing.space6),
-                    )
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .focusRequester(screenFocus)
+                    .onFocusChanged { hasFocus = it.hasFocus }
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.key) {
+                            Key.Escape -> {
+                                if (contentsOpen) contentsOpen = false else onClose()
+                                true
+                            }
+                            Key.DirectionRight -> if (!state.isLast && !state.finishing) {
+                                onNext()
+                                true
+                            } else {
+                                false
+                            }
+                            Key.DirectionLeft -> if (!state.isFirst && !state.finishing) {
+                                onPrevious()
+                                true
+                            } else {
+                                false
+                            }
+                            else -> false
+                        }
+                    },
+            ) {
+                val wide = maxWidth >= layout.breakpointExpanded
+                LaunchedEffect(wide) { if (wide) contentsOpen = false }
+                val swipeDistance = with(LocalDensity.current) { layout.touchTarget.toPx() }
+
+                Row(Modifier.fillMaxSize()) {
+                    if (wide) {
+                        Contents(
+                            state = state,
+                            onGoTo = onGoTo,
+                            modifier = Modifier.width(layout.sidePanelWidth).fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(spacing.space4),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            // a swipe to the left goes to the next page, to the right to the previous one
+                            .pointerInput(state.index) {
+                                var drag = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { drag = 0f },
+                                    onDragEnd = { if (drag <= -swipeDistance) onNext() else if (drag >= swipeDistance) onPrevious() },
+                                    onHorizontalDrag = { _, amount -> drag += amount },
+                                )
+                            },
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = layout.contentMaxWidth)
+                                .fillMaxHeight()
+                                .padding(spacing.space4),
+                            verticalArrangement = Arrangement.spacedBy(spacing.space4),
+                        ) {
+                            TopBar(state, wide, onClose, onOpenContents = { contentsOpen = true })
+                            Text(
+                                stringResource(
+                                    Res.string.lesson_page_meta,
+                                    stringResource(Res.string.lesson_page_position, state.index + 1, state.pages.size),
+                                    stringResource(Res.string.lesson_minutes, state.minutes),
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            // a page is short enough to fit; if it does not, it scrolls
+                            Column(
+                                modifier = Modifier.weight(1f).verticalScroll(scrollState),
+                                verticalArrangement = Arrangement.spacedBy(spacing.space4),
+                            ) {
+                                PageContent(state.page)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(spacing.space3), verticalAlignment = Alignment.CenterVertically) {
+                                if (!state.isFirst) {
+                                    FilledTonalIconButton(
+                                        onClick = onPrevious,
+                                        enabled = !state.finishing,
+                                        modifier = Modifier.size(layout.touchTarget),
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(Res.string.lesson_previous))
+                                    }
+                                }
+                                AppButton(
+                                    text = stringResource(
+                                        when {
+                                            !state.isLast -> Res.string.common_next
+                                            state.nextTest != null -> Res.string.lesson_next_test
+                                            else -> Res.string.lesson_finish
+                                        }
+                                    ),
+                                    onClick = if (state.isLast) onFinish else onNext,
+                                    loading = state.finishing,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (contentsOpen && !wide) {
+                    ModalBottomSheet(onDismissRequest = { contentsOpen = false }) {
+                        Contents(
+                            state = state,
+                            onGoTo = { contentsOpen = false; onGoTo(it) },
+                            modifier = Modifier.padding(horizontal = spacing.space4).padding(bottom = spacing.space6),
+                        )
+                    }
                 }
             }
         }
@@ -264,34 +397,43 @@ private fun Contents(state: LessonUiState.Ready, onGoTo: (Int) -> Unit, modifier
     Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
         Text(state.title, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         Text(stringResource(Res.string.lesson_contents), style = MaterialTheme.typography.headlineSmall, color = colors.onBackground)
-        state.pages.forEachIndexed { index, page ->
-            val current = index == state.index
-            Surface(
-                modifier = Modifier.fillMaxWidth().heightIn(min = MaterialTheme.layout.touchTarget),
-                shape = MaterialTheme.shapes.medium,
-                color = if (current) colors.primaryContainer else Color.Transparent,
-                contentColor = if (current) colors.onPrimaryContainer else colors.onBackground,
-                onClick = { onGoTo(index) },
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = spacing.space3, vertical = spacing.space2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.space3),
+        Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(spacing.space2),
+        ) {
+            state.pages.forEachIndexed { index, page ->
+                val current = index == state.index
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = MaterialTheme.layout.touchTarget)
+                        .focusRing(MaterialTheme.shapes.medium)
+                        .semantics { selected = current },
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (current) colors.primaryContainer else Color.Transparent,
+                    contentColor = if (current) colors.onPrimaryContainer else colors.onBackground,
+                    onClick = { onGoTo(index) },
                 ) {
-                    Surface(
-                        modifier = Modifier.size(MaterialTheme.layout.stepDot),
-                        shape = CircleShape,
-                        color = if (current) colors.primary else colors.surfaceContainerHighest,
-                        contentColor = if (current) colors.onPrimary else colors.onSurfaceVariant,
+                    Row(
+                        modifier = Modifier.padding(horizontal = spacing.space3, vertical = spacing.space2),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.space3),
                     ) {
-                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${index + 1}", style = MaterialTheme.typography.labelSmall)
+                        Surface(
+                            modifier = Modifier.size(MaterialTheme.layout.stepDot),
+                            shape = CircleShape,
+                            color = if (current) colors.primary else colors.surfaceContainerHighest,
+                            contentColor = if (current) colors.onPrimary else colors.onSurfaceVariant,
+                        ) {
+                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("${index + 1}", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
+                        Text(
+                            page.title ?: stringResource(Res.string.lesson_page_n, index + 1),
+                            style = if (current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
+                        )
                     }
-                    Text(
-                        page.title ?: stringResource(Res.string.lesson_page_n, index + 1),
-                        style = if (current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
-                    )
                 }
             }
         }

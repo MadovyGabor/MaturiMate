@@ -100,17 +100,18 @@ fun NavigationRoute(
             }
             // A test, one task at a time, without the navigation bar
             entry<Route.Test> { route ->
-                BottomInsetBox { TestScreen(unitId = route.unitId, onClose = { rootBackStack.removeLastOrNull() }) }
+                BottomInsetBox { TestScreen(unitId = route.unitId, onClose = { popRoute(rootBackStack, route) }) }
             }
             // The practice picker; the round takes its place, so the end of the round goes back to the practice tab
             entry<Route.PracticePicker> { route ->
                 BottomInsetBox {
                     PracticePickerScreen(
                         mistakes = route.mistakes,
-                        onBack = { rootBackStack.removeLastOrNull() },
+                        onBack = { popRoute(rootBackStack, route) },
                         onStart = { start ->
-                            rootBackStack.removeLastOrNull()
-                            rootBackStack.add(Route.PracticeRound(start.topicIds, start.count, if (route.mistakes) PracticeMode.MISTAKES else PracticeMode.FREE))
+                            if (popRoute(rootBackStack, route)) {
+                                rootBackStack.add(Route.PracticeRound(start.topicIds, start.count, if (route.mistakes) PracticeMode.MISTAKES else PracticeMode.FREE))
+                            }
                         },
                     )
                 }
@@ -118,7 +119,7 @@ fun NavigationRoute(
             // A free practice round of the chosen topics, without the navigation bar
             entry<Route.PracticeRound> { route ->
                 BottomInsetBox {
-                    PracticeRoundScreen(topicIds = route.topicIds, count = route.count, mode = route.mode, onClose = { rootBackStack.removeLastOrNull() })
+                    PracticeRoundScreen(topicIds = route.topicIds, count = route.count, mode = route.mode, onClose = { popRoute(rootBackStack, route) })
                 }
             }
             // A lesson, one page at a time, without the navigation bar
@@ -126,7 +127,7 @@ fun NavigationRoute(
                 BottomInsetBox {
                     LessonScreen(
                         unitId = route.unitId,
-                        onClose = { rootBackStack.removeLastOrNull() },
+                        onClose = { popRoute(rootBackStack, route) },
                         onOpenTest = { rootBackStack.add(Route.Test(it)) },
                     )
                 }
@@ -134,6 +135,18 @@ fun NavigationRoute(
         }
     )
 }
+
+/**
+ * Pops [route] only when it sits at the top of [backStack] above at least one remaining entry, so
+ * repeated close callbacks (such as a double tap or an async save completing twice) cannot strip the root route.
+ */
+internal fun popRoute(backStack: MutableList<NavKey>, route: Route): Boolean =
+    if (backStack.size > 1 && backStack.lastOrNull() == route) {
+        backStack.removeLastOrNull()
+        true
+    } else {
+        false
+    }
 
 /** A screen without a bottom bar: it keeps clear of the system navigation bar, and its background reaches behind it. */
 @Composable
