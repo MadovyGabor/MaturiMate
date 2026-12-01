@@ -144,7 +144,7 @@ Measured on 2026-11-13: 644 tests in 90 test files; the largest files are `Conte
 * **Names say what is checked** (`does X when Y`, in one style across the project); no `test1`, no names that repeat the class name.
 * **Shared helpers live once:** fakes, builders and fixtures in one `testutil` package per module; a fake copied into several test files is moved there.
 * **Quick and slow apart:** Compose UI and database tests are recognisable by name or package, so the quick check can run without them.
-* **One thread for an in-memory database in a test.** Repositories get `Dispatchers.IO.limitedParallelism(1)` (or a shared test helper), never `Dispatchers.Unconfined`: a ViewModel works on the main dispatcher while the test thread polls, and two threads on one JDBC connection time out on a slow CI run. About 26 test files still use `Unconfined`; a test file that fails twice on CI with no reason is moved at once, the rest in the closing round (13.16).
+* **One thread for an in-memory database in a test.** Repositories get `Dispatchers.IO.limitedParallelism(1)` (or a shared test helper), never `Dispatchers.Unconfined`: a ViewModel works on the main dispatcher while the test thread polls, and two threads on one JDBC connection time out on a slow CI run. About 24 test files still use `Unconfined` (the learning tests of S6 to S9 are done); a test file that fails twice on CI with no reason is moved at once, the rest in the closing round (13.16).
 * **Independent tests:** no order dependence, no real clock, no network, no shared mutable state.
 * **The count does not fall without a reason** after a move or a split (644 on 2026-11-13); coverage stays at 80 %.
 
@@ -159,7 +159,7 @@ The aim: a red mark in GitHub tells at once **which part** broke, and the same p
 | Database (SQLDelight) | the database module's tests, coverage (80 %) | `./gradlew :database:jvmTest` |
 | Content pipeline (validator, exporter, PostgreSQL importer) | **the server SQL tests too** (all migrations, `rls_test.sql`, `sync_test.sql`), then the pipeline's tests, on a throwaway PostgreSQL 16 | `psql` over `supabase/` files; `./gradlew :tools:content-pipeline:test` |
 | Worker (content link) | `npm ci`, typecheck, tests of `workers/content-link` | `npm run typecheck`, `npm test` in that folder |
-| App: Frame, Onboarding, Auth, Settings, Reminder, Profile, Other (seven parallel jobs) | bundles made-up test content, then the app's tests of that group (the table `testGroups` in `shared/build.gradle.kts`) | `./gradlew :shared:jvmTest -PtestGroup=<group>` |
+| App: Frame, Onboarding, Auth, Settings, Reminder, Profile, Learning, Other (eight parallel jobs) | bundles made-up test content, then the app's tests of that group (the table `testGroups` in `shared/build.gradle.kts`) | `./gradlew :shared:jvmTest -PtestGroup=<group>` |
 | App: Coverage | bundles made-up test content, the whole suite once, coverage (80 %); its test count is compared with the sum of the groups | `./gradlew :shared:koverVerify` |
 | App: Desktop build | the desktop jar | `./gradlew :desktopApp:jar` |
 | Android build | the debug APK | `./gradlew :androidApp:assembleDebug` |
