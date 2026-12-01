@@ -15,13 +15,13 @@ import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
 import com.madovygabor.maturimate.features.learning.domain.model.TaskOption
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
+import com.madovygabor.maturimate.testutil.data
 import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.fail
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -35,11 +35,6 @@ class TestRecorderTest {
     private var clock = 1_000L
     private val tracker = StudyTracker(progress, { StudySettings(1, TimeZone.UTC) }) { Instant.fromEpochMilliseconds(clock) }
     private val recorder = TestRecorder(progress, tracker) { Instant.fromEpochMilliseconds(clock) }
-
-    private fun <T> OperationResult<T, LearningError>.data(): T = when (this) {
-        is OperationResult.Success -> data
-        is OperationResult.Error -> fail("expected success, got $error")
-    }
 
     private val multipleChoice = Task(
         100, 1, TaskFormat.MC_SINGLE, "?", null, 1, null, true,

@@ -23,6 +23,7 @@ import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressSta
 import com.madovygabor.maturimate.testutil.awaitFirst
 import com.madovygabor.maturimate.testutil.runOnMain
 import com.madovygabor.maturimate.testutil.testDbDispatcher
+import com.madovygabor.maturimate.testutil.unsupported
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -190,9 +191,3 @@ class LessonViewModelTest {
         assertIs<LessonUiState.Failed>(viewModel(unitId = 999).state.awaitFirst { it !is LessonUiState.Loading })
     }
 }
-
-/** A stand-in that rejects every call; a test overrides the one call it needs. */
-private inline fun <reified T : Any> unsupported(): T =
-    java.lang.reflect.Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
-        throw UnsupportedOperationException(method.name)
-    } as T

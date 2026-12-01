@@ -3,7 +3,6 @@ package com.madovygabor.maturimate.features.learning.presentation
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -14,17 +13,13 @@ import com.madovygabor.maturimate.features.learning.domain.model.PracticeKind
 import com.madovygabor.maturimate.features.learning.domain.model.StepCount
 import com.madovygabor.maturimate.features.learning.domain.model.StepKind
 import com.madovygabor.maturimate.features.learning.domain.model.StepState
-import com.madovygabor.maturimate.features.learning.domain.model.SubjectProgress
 import com.madovygabor.maturimate.features.learning.domain.model.Topic
 import com.madovygabor.maturimate.features.learning.domain.model.TopicLevel
 import com.madovygabor.maturimate.features.learning.domain.model.TopicSummary
-import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import kotlinx.coroutines.runBlocking
 import maturimate.shared.generated.resources.Res
-import maturimate.shared.generated.resources.learning_load_error
 import maturimate.shared.generated.resources.learning_step_done
 import maturimate.shared.generated.resources.learning_step_next
-import maturimate.shared.generated.resources.subjects_coming_soon
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.test.AfterTest
@@ -32,7 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class LearningScreensTest {
+class TopicScreenTest {
 
     private val defaultLocale: Locale = Locale.getDefault()
 
@@ -44,8 +39,6 @@ class LearningScreensTest {
 
     private fun test(id: Long, title: String, kind: PracticeKind) =
         LearningUnit.Practice(id, 11, title, 2, kind, roundSize = 3, xpReward = 10, sortOrder = id.toInt())
-
-    private val topic = Topic(11, null, 10, "Szóképek", null, 1)
 
     @Test
     fun pathShowsTheStepsWithTheirState() = runDesktopComposeUiTest {
@@ -107,37 +100,5 @@ class LearningScreensTest {
         onNodeWithText("1 / 3").assertIsDisplayed()
         onNodeWithText("Szóképek").performClick()
         assertEquals(11L, opened)
-    }
-
-    @Test
-    fun subjectWithoutContentIsComingSoonAndCannotBeOpened() = runDesktopComposeUiTest {
-        Locale.setDefault(Locale.forLanguageTag("hu"))
-        val cards = listOf(
-            SubjectCard(CatalogSubject.HUNGARIAN, SubjectProgress(1, "HU_MJL", parts = 2, steps = StepCount(1, 4))),
-            SubjectCard(CatalogSubject.MATHEMATICS, null),
-        )
-        var opened: CatalogSubject? = null
-        setContent {
-            AppTheme { SubjectListContent(SubjectListUiState.Ready(cards), onSubjectClick = { opened = it }, onRetry = {}) }
-        }
-
-        runBlocking { onNodeWithText(getString(Res.string.subjects_coming_soon)).assertIsEnabled() }
-        onNodeWithText("Magyar nyelv és irodalom").performClick()
-        assertEquals(CatalogSubject.HUNGARIAN, opened)
-        // a click on the subject without content opens nothing
-        onNodeWithText("Matematika").performClick()
-        assertEquals(CatalogSubject.HUNGARIAN, opened)
-    }
-
-    @Test
-    fun failedReadOffersARetry() = runDesktopComposeUiTest {
-        var retried = false
-        setContent {
-            AppTheme { SubjectListContent(SubjectListUiState.Failed, onSubjectClick = {}, onRetry = { retried = true }) }
-        }
-
-        runBlocking { onNodeWithText(getString(Res.string.learning_load_error)).assertIsEnabled() }
-        onNode(hasText("Újra") or hasText("Skúsiť znova")).performClick()
-        assertEquals(true, retried)
     }
 }

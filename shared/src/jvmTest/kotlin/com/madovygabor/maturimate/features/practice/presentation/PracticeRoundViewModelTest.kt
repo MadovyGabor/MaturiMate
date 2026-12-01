@@ -33,6 +33,7 @@ import com.madovygabor.maturimate.features.practice.domain.PracticeCatalog
 import com.madovygabor.maturimate.features.practice.domain.PracticeRoundSource
 import com.madovygabor.maturimate.testutil.awaitCondition
 import com.madovygabor.maturimate.testutil.awaitFirst
+import com.madovygabor.maturimate.testutil.data
 import com.madovygabor.maturimate.testutil.runOnMain
 import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
@@ -48,7 +49,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
-import kotlin.test.fail
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import com.madovygabor.maturimate.features.practice.domain.PracticeMode
@@ -101,11 +101,6 @@ class PracticeRoundViewModelTest {
                 progress.saveUnitProgress(UnitProgress(it, UnitProgressStatus.COMPLETED, Instant.fromEpochMilliseconds(1), Instant.fromEpochMilliseconds(2))).data()
             }
         }
-    }
-
-    private fun <T> OperationResult<T, LearningError>.data(): T = when (this) {
-        is OperationResult.Success -> data
-        is OperationResult.Error -> fail("expected success, got $error")
     }
 
     private fun practice(topics: List<Long> = listOf(10), count: Int = 3, seed: Int = 1) =

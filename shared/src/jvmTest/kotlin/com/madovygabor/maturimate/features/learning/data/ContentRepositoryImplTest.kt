@@ -24,12 +24,12 @@ import com.madovygabor.maturimate.features.learning.domain.model.LearningUnit
 import com.madovygabor.maturimate.features.learning.domain.model.PracticeKind
 import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
 import com.madovygabor.maturimate.features.learning.domain.model.Track
+import com.madovygabor.maturimate.testutil.data
 import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.fail
 
 class ContentRepositoryImplTest {
 
@@ -67,11 +67,6 @@ class ContentRepositoryImplTest {
 
     private val dbDispatcher = testDbDispatcher()
     private val repository = ContentRepositoryImpl({ database }, dbDispatcher)
-
-    private fun <T> OperationResult<T, LearningError>.data(): T = when (this) {
-        is OperationResult.Success -> data
-        is OperationResult.Error -> fail("expected success, got $error")
-    }
 
     @Test
     fun subjectsAreMapped() = runBlocking {

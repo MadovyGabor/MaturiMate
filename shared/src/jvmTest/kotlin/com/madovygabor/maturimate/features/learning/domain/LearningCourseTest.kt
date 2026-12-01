@@ -16,14 +16,15 @@ import com.madovygabor.maturimate.features.learning.domain.model.StepState
 import com.madovygabor.maturimate.features.learning.domain.model.TopicLevel
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
+import com.madovygabor.maturimate.testutil.data
 import com.madovygabor.maturimate.testutil.testDbDispatcher
+import com.madovygabor.maturimate.testutil.unsupported
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.fail
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -74,11 +75,6 @@ class LearningCourseTest {
         },
         isGuest = { guest }
     )
-
-    private fun <T> OperationResult<T, LearningError>.data(): T = when (this) {
-        is OperationResult.Success -> data
-        is OperationResult.Error -> fail("expected success, got $error")
-    }
 
     @Test
     fun nextStepIsTheFirstOpenStepWithTheWayToIt() = runBlocking {
@@ -213,10 +209,3 @@ class LearningCourseTest {
         assertTrue(after.steps.none { it.state == StepState.CURRENT })
     }
 }
-
-/** A stand-in that rejects every call; a test overrides the one call it needs. */
-private inline fun <reified T : Any> unsupported(): T =
-    java.lang.reflect.Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
-        throw UnsupportedOperationException(method.name)
-
-    } as T

@@ -14,6 +14,7 @@ import com.madovygabor.maturimate.features.learning.domain.model.Streak
 import com.madovygabor.maturimate.features.learning.domain.model.TaskProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
+import com.madovygabor.maturimate.testutil.data
 import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -35,11 +36,6 @@ class ProgressRepositoryImplTest {
     private val repository = ProgressRepositoryImpl(database, LocalUserProvider(database), dbDispatcher)
 
     private fun at(millis: Long) = Instant.fromEpochMilliseconds(millis)
-
-    private fun <T> OperationResult<T, LearningError>.data(): T = when (this) {
-        is OperationResult.Success -> data
-        is OperationResult.Error -> fail("expected success, got $error")
-    }
 
     @Test
     fun attemptIsStartedAndFinished() = runBlocking {
