@@ -270,13 +270,13 @@ val sharedModule = module {
     }
     viewModel { HomeViewModel(get(), getOrNull(), getOrNull()) }
     viewModel { (unitId: Long) -> LessonViewModel(unitId, get(), get(), get(), get()) }
-    viewModel { (unitId: Long) -> TestSessionViewModel(unitId, get(), get()) }
+    viewModel { (unitId: Long) -> TestSessionViewModel(unitId, get(), get(), snackbarController = get()) }
     // The practice tab and its picker
     viewModel { PracticeViewModel(get(), get(), get()) }
     viewModel { (mode: PracticeMode) -> PracticePickerViewModel(get(), mode) }
     // A free practice round: the same round view-model with the tasks of the chosen finished topics
     viewModel(named(PRACTICE_ROUND)) { (topicIds: List<Long>, count: Int, title: String, mode: PracticeMode) ->
-        TestSessionViewModel(PracticeRoundSource(topicIds, count, title, get(), get(), get(), mode))
+        TestSessionViewModel(PracticeRoundSource(topicIds, count, title, get(), get(), get(), mode), snackbarController = get())
     }
 }
 

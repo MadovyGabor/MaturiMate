@@ -1,7 +1,20 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import com.madovygabor.maturimate.core.domain.error.OperationResult
+import com.madovygabor.maturimate.features.learning.domain.Answer
+import com.madovygabor.maturimate.features.learning.domain.AnswerResult
+import com.madovygabor.maturimate.features.learning.domain.LearningError
+import com.madovygabor.maturimate.features.learning.domain.RoundEntry
+import com.madovygabor.maturimate.features.learning.domain.RoundKind
+import com.madovygabor.maturimate.features.learning.domain.RoundSource
+import com.madovygabor.maturimate.features.learning.domain.RoundStart
+import com.madovygabor.maturimate.features.learning.domain.model.KeySlot
+import com.madovygabor.maturimate.features.learning.domain.model.OptionRole
+import com.madovygabor.maturimate.features.learning.domain.model.Task
 import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
+import com.madovygabor.maturimate.features.learning.domain.model.TaskOption
 import com.madovygabor.maturimate.testutil.runOnMain
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -173,5 +186,76 @@ class TestSessionViewModelAnswerTest : TestSessionViewModelTestBase() {
         vm.type("Megszemélyesítés")
         vm.check()
         assertTrue(vm.current.result!!.correct)
+    }
+
+    @Test
+    fun wrongWhysCollectsDistinctNonBlankExplanationsAcrossAllWrongSlots() {
+        val task = Task(
+            id = 500L,
+            topicId = 1L,
+            format = TaskFormat.GAP_CHOICE,
+            questionText = "Az [[1]], a [[2]] és a [[3]].",
+            explanation = null,
+            maxPoints = 3,
+            answerWordLimit = null,
+            isActive = true,
+            options = listOf(
+                TaskOption("A", "anafora", OptionRole.ANSWER, why = "Az anafora ismétel."),
+                TaskOption("B", "ellentét", OptionRole.ANSWER, why = "   "),
+                TaskOption("C", "fokozás", OptionRole.ANSWER, why = "Az anafora ismétel."),
+                TaskOption("D", "inverzió", OptionRole.ANSWER, why = "  A szórendet cseréli fel. "),
+            ),
+            key = listOf(
+                KeySlot(1, "A", null),
+                KeySlot(2, "C", null),
+                KeySlot(3, "D", null),
+            ),
+            acceptedAnswers = emptyList(),
+            attachments = emptyList(),
+        )
+        val answer = Answer.Choice(mapOf(1 to "D", 2 to "B", 3 to "A"))
+        val result = AnswerResult(slots = mapOf(1 to false, 2 to false, 3 to false))
+
+        assertEquals(
+            listOf("A szórendet cseréli fel.", "Az anafora ismétel."),
+            wrongWhys(task, answer, result),
+        )
+    }
+
+    @Test
+    fun multiSlotWhyExplanationsAreExposedOnCheckedReadyState() = runOnMain {
+        val multiWhyTask = Task(
+            id = 501L,
+            topicId = 1L,
+            format = TaskFormat.GAP_CHOICE,
+            questionText = "Az [[1]] és az [[2]].",
+            explanation = null,
+            maxPoints = 2,
+            answerWordLimit = null,
+            isActive = true,
+            options = listOf(
+                TaskOption("A", "anafora", OptionRole.ANSWER, why = "Első ok."),
+                TaskOption("B", "ellentét", OptionRole.ANSWER, why = "Második ok."),
+                TaskOption("C", "fokozás", OptionRole.ANSWER, why = null),
+            ),
+            key = listOf(KeySlot(1, "C", null), KeySlot(2, "C", null)),
+            acceptedAnswers = emptyList(),
+            attachments = emptyList(),
+        )
+        val source = object : RoundSource {
+            override val kind = RoundKind.TEST
+            override suspend fun start(random: Random) = RoundStart.Ready("T", listOf(multiWhyTask), "a1")
+            override suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+            override suspend fun finish(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+            override suspend fun abandon(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+        }
+        val vm = TestSessionViewModel(source, Random(1))
+        vm.ready()
+
+        vm.pick("A")
+        vm.pick("B")
+        vm.check()
+
+        assertEquals(listOf("Első ok.", "Második ok."), vm.current.wrongWhys)
     }
 }

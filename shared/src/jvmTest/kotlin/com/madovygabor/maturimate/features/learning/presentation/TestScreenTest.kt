@@ -1,14 +1,20 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.madovygabor.maturimate.core.presentation.theme.AppTheme
 import com.madovygabor.maturimate.features.learning.domain.Answer
 import com.madovygabor.maturimate.features.learning.domain.RoundKind
 import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.lesson_close
 import maturimate.shared.generated.resources.practice_again
 import maturimate.shared.generated.resources.practice_back
 import maturimate.shared.generated.resources.practice_result_title
@@ -151,5 +157,59 @@ class TestScreenTest : TestScreenTestBase() {
         onNodeWithText("Nincs több hibád. Szép munka!").assertIsDisplayed()
         onNodeWithText("Vissza a Gyakorláshoz").performClick()
         assertEquals(1, back)
+    }
+
+    @Test
+    fun loadingStateShowsCloseButton() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val calls = Calls()
+        show(TestUiState.Loading, calls)
+
+        onNodeWithContentDescription(text(Res.string.lesson_close)).performClick()
+        assertEquals(1, calls.close)
+    }
+
+    @Test
+    fun titleOverrideReplacesRoundHeaderOnReady() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        show(ready(0), titleOverride = "Frissített cím")
+
+        onNodeWithText("Frissített cím").assertIsDisplayed()
+    }
+
+    @Test
+    fun titleOverrideReplacesRoundHeaderOnResult() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        show(twoRightOneWrong.copy(kind = RoundKind.PRACTICE), titleOverride = "Frissített gyakorlás")
+
+        onNodeWithText("Frissített gyakorlás").assertIsDisplayed()
+    }
+
+    @Test
+    fun keyboardShortcutsSelectOptionCheckAndEscapeClose() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val calls = Calls()
+        show(ready(0, selected = "B"), calls)
+        waitForIdle()
+
+        onRoot().performKeyInput {
+            pressKey(Key.Two)
+            pressKey(Key.Enter)
+            pressKey(Key.Escape)
+        }
+        assertEquals(listOf("B"), calls.selected)
+        assertEquals(1, calls.check)
+        assertEquals(1, calls.close)
+    }
+
+    @Test
+    fun keyboardEnterAdvancesAfterAnswerIsChecked() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val calls = Calls()
+        show(ready(0, selected = "B", check = true), calls)
+        waitForIdle()
+
+        onRoot().performKeyInput { pressKey(Key.Enter) }
+        assertEquals(1, calls.next)
     }
 }

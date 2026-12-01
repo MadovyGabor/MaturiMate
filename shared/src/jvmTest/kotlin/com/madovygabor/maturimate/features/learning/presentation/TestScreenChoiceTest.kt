@@ -1,5 +1,8 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -8,7 +11,13 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import com.madovygabor.maturimate.features.learning.domain.model.KeySlot
+import com.madovygabor.maturimate.features.learning.domain.model.OptionRole
+import com.madovygabor.maturimate.features.learning.domain.model.Task
+import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
+import com.madovygabor.maturimate.features.learning.domain.model.TaskOption
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.common_next
 import maturimate.shared.generated.resources.test_check
@@ -109,5 +118,62 @@ class TestScreenChoiceTest : TestScreenTestBase() {
         onNodeWithText("Írd ide…").assertIsDisplayed()
         onNodeWithText("1 szó").assertIsDisplayed()
         onNodeWithText("A VÁLASZOD").assertIsDisplayed()
+    }
+
+    @Test
+    fun trueFalseIconKeysOnLabelIRegardlessOfOptionOrder() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        assertEquals(Icons.Rounded.Check, trueFalseIcon("I"))
+        assertEquals(Icons.Rounded.Close, trueFalseIcon("H"))
+
+        val reversed = choiceTask(
+            90, TaskFormat.TRUE_FALSE, "Igaz-e?",
+            listOf("H" to "hamis", "I" to "igaz"), right = "I",
+        )
+        val calls = Calls()
+        show(ready(0).copy(tasks = listOf(reversed), index = 0), calls)
+
+        onNodeWithText("Igaz").performClick()
+        assertEquals(listOf("I"), calls.selected)
+    }
+
+    @Test
+    fun shortAnswerImeDoneTriggersCheck() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val calls = Calls()
+        show(ready(2, typed = "megszemélyesítés"), calls)
+
+        onNodeWithText("megszemélyesítés").performImeAction()
+        assertEquals(1, calls.check)
+    }
+
+    @Test
+    fun multipleWrongWhysAreShownAndBlankExplanationIsOmitted() = runDesktopComposeUiTest(412, 915) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val multiWhyTask = Task(
+            id = 91L,
+            topicId = 1L,
+            format = TaskFormat.GAP_CHOICE,
+            questionText = "Az [[1]] és az [[2]].",
+            explanation = "   ",
+            maxPoints = 2,
+            answerWordLimit = null,
+            isActive = true,
+            options = listOf(
+                TaskOption("A", "anafora", OptionRole.ANSWER, why = "Első ok."),
+                TaskOption("B", "ellentét", OptionRole.ANSWER, why = "Második ok."),
+                TaskOption("C", "fokozás", OptionRole.ANSWER, why = null),
+            ),
+            key = listOf(KeySlot(1, "C", null), KeySlot(2, "C", null)),
+            acceptedAnswers = emptyList(),
+            attachments = emptyList(),
+        )
+        val state = ready(0, choices = mapOf(1 to "A", 2 to "B"))
+            .copy(tasks = listOf(multiWhyTask), index = 0)
+            .let { it.copy(result = com.madovygabor.maturimate.features.learning.domain.AnswerChecker.check(it.task, it.answer)) }
+        show(state)
+
+        onNodeWithText("Első ok.", substring = true).assertIsDisplayed()
+        onNodeWithText("Második ok.", substring = true).assertIsDisplayed()
     }
 }

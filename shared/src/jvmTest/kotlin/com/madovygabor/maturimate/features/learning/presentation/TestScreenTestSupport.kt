@@ -102,6 +102,7 @@ abstract class TestScreenTestBase {
     }
 
     protected class Calls {
+        var close = 0
         val selected = mutableListOf<String>()
         var typed = ""
         var hint = 0
@@ -113,12 +114,19 @@ abstract class TestScreenTestBase {
         val typedIn = mutableListOf<Pair<Int, String>>()
     }
 
-    protected fun ComposeUiTest.show(state: TestUiState, calls: Calls = Calls(), fontScale: Float = 1f) = setContent {
+    protected fun ComposeUiTest.show(
+        state: TestUiState,
+        calls: Calls = Calls(),
+        fontScale: Float = 1f,
+        titleOverride: String? = null,
+    ) = setContent {
         AppTheme {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 TestContent(
                     state = state,
+                    titleOverride = titleOverride,
                     actions = TestActions(
+                        onClose = { calls.close++ },
                         onSelect = { calls.selected += it },
                         onType = { calls.typed = it },
                         onHint = { calls.hint++ },

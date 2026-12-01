@@ -2,6 +2,10 @@ package com.madovygabor.maturimate.features.learning.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.madovygabor.maturimate.core.domain.error.OperationResult
+import com.madovygabor.maturimate.core.presentation.utils.UiText
+import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarController
+import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarKind
 import com.madovygabor.maturimate.features.learning.domain.Answer
 import com.madovygabor.maturimate.features.learning.domain.AnswerChecker
 import com.madovygabor.maturimate.features.learning.domain.AnswerHint
@@ -14,6 +18,7 @@ import com.madovygabor.maturimate.features.learning.domain.RoundEntry
 import com.madovygabor.maturimate.features.learning.domain.TestRecorder
 import com.madovygabor.maturimate.features.learning.domain.UnitRoundSource
 import com.madovygabor.maturimate.features.learning.domain.model.AnswerMode
+import com.madovygabor.maturimate.features.learning.domain.model.OptionRole
 import com.madovygabor.maturimate.features.learning.domain.model.Task
 import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
 import kotlinx.coroutines.CoroutineStart
@@ -24,8 +29,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.test_save_error
 import kotlin.random.Random
 import kotlin.time.ExperimentalTime
+
+/** Collects distinct non-blank option explanations across every wrong slot of [result]. */
+internal fun wrongWhys(task: Task, answer: Answer, result: AnswerResult): List<String> {
+    val choice = answer as? Answer.Choice ?: return emptyList()
+    val answerOptions = task.options.filter { it.role == OptionRole.ANSWER }.associateBy { it.label }
+    return result.slots
+        .filterValues { !it }
+        .keys
+        .sorted()
+        .mapNotNull { slot ->
+            val label = choice.labels[slot] ?: return@mapNotNull null
+            answerOptions[label]?.why?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        .distinct()
+}
 
 sealed interface TestUiState {
     data object Loading : TestUiState
@@ -77,6 +99,9 @@ sealed interface TestUiState {
         /** The option the student chose, for the "why not this" of a wrong answer. */
         val chosenOption get() = task.options.firstOrNull { it.label == selected }
 
+        /** Distinct non-blank "why not" explanations across every wrong slot of a checked answer. */
+        val wrongWhys: List<String> get() = result?.let { wrongWhys(task, answer, it) }.orEmpty()
+
         val answer: Answer
             get() = if (task.format.answerMode == AnswerMode.CHOICE) Answer.Choice(choices) else Answer.Typed(texts)
     }
@@ -101,17 +126,23 @@ sealed interface TestUiState {
  *   unit is done when the round is passed. Leaving in the middle ends the attempt as abandoned.
  * * Practice: random tasks of the chosen topics; no unit is ever done. Ending it in the middle after some answers
  *   finishes the round with those answers and shows their result (practice has no fixed end, decided 2026-11-05).
- * * Saving runs in the background and does not wait for the screen; what was answered always stays recorded.
+ * * Saving runs in the background and awaits any earlier write; leaving awaits pending writes before closing.
  */
 @OptIn(ExperimentalTime::class)
 class TestSessionViewModel(
     private val source: RoundSource,
     private val random: Random = Random.Default,
+    private val snackbarController: SnackbarController? = null,
 ) : ViewModel() {
 
     /** A round of the test unit [unitId]. */
-    constructor(unitId: Long, content: ContentRepository, recorder: TestRecorder, random: Random = Random.Default) :
-        this(UnitRoundSource(unitId, content, recorder), random)
+    constructor(
+        unitId: Long,
+        content: ContentRepository,
+        recorder: TestRecorder,
+        random: Random = Random.Default,
+        snackbarController: SnackbarController? = null,
+    ) : this(UnitRoundSource(unitId, content, recorder), random, snackbarController)
 
     private val _state = MutableStateFlow<TestUiState>(TestUiState.Loading)
     val state: StateFlow<TestUiState> = _state.asStateFlow()
@@ -120,6 +151,8 @@ class TestSessionViewModel(
 
     /** The last background save; the next one and the end of the round wait for it, so the order is kept. */
     private var saving: Job? = null
+    private var loadJob: Job? = null
+    private var closed = false
 
     init {
         load()
@@ -127,20 +160,25 @@ class TestSessionViewModel(
 
     /** Starts a round (also again after the result). */
     fun load() {
-        viewModelScope.launch {
-            _state.value = TestUiState.Loading
+        loadJob?.cancel()
+        closed = false
+        _state.value = TestUiState.Loading
+        loadJob = viewModelScope.launch {
             _state.value = read()
         }
     }
 
-    private suspend fun read(): TestUiState = when (val start = source.start(random)) {
-        RoundStart.Failed -> TestUiState.Failed
-        RoundStart.Empty -> TestUiState.Empty
-        RoundStart.NoMistakes -> TestUiState.NoMistakes
-        is RoundStart.Ready -> {
-            attemptId = start.attemptId
-            saving = null
-            fresh(TestUiState.Ready(start.title, start.tasks, index = 0))
+    private suspend fun read(): TestUiState {
+        saving?.join()
+        return when (val start = source.start(random)) {
+            RoundStart.Failed -> TestUiState.Failed
+            RoundStart.Empty -> TestUiState.Empty
+            RoundStart.NoMistakes -> TestUiState.NoMistakes
+            is RoundStart.Ready -> {
+                attemptId = start.attemptId
+                saving = null
+                fresh(TestUiState.Ready(start.title, start.tasks, index = 0))
+            }
         }
     }
 
@@ -185,7 +223,8 @@ class TestSessionViewModel(
                 val slot = state.slots.firstOrNull { it !in state.choices } ?: return@update state
                 state.copy(choices = state.choices + (slot to label))
             }
-            else -> state.copy(choices = mapOf(1 to label))
+            TaskFormat.MC_SINGLE, TaskFormat.TRUE_FALSE -> state.copy(choices = mapOf(1 to label))
+            TaskFormat.SHORT_ANSWER, TaskFormat.GAP_FILL -> state
         }
     }
 
@@ -208,6 +247,7 @@ class TestSessionViewModel(
         if (!state.checked) return
         if (state.isLast) {
             val attempt = attemptId
+            attemptId = null
             if (attempt != null) save { source.finish(attempt, state.entries) }
             _state.value = TestUiState.Result(state.title, state.entries, source.kind)
         } else {
@@ -219,6 +259,7 @@ class TestSessionViewModel(
     fun leave() {
         val state = _state.value as? TestUiState.Ready ?: return
         val attempt = attemptId ?: return
+        attemptId = null
         save { source.abandon(attempt, state.entries) }
     }
 
@@ -227,27 +268,52 @@ class TestSessionViewModel(
      * finished with what was answered, and its result is shown; anything else is left (see [leave]) and closes.
      */
     fun close(): Boolean {
+        if (closed) return false
         val state = _state.value as? TestUiState.Ready
         val attempt = attemptId
         if (source.kind == RoundKind.PRACTICE && state != null && attempt != null && state.entries.isNotEmpty()) {
+            attemptId = null
             save { source.finish(attempt, state.entries) }
             _state.value = TestUiState.Result(state.title, state.entries, source.kind)
             return false
         }
         leave()
+        closed = true
         return true
+    }
+
+    /** Closes the screen once, awaiting any in-flight save before invoking [onClosed]. */
+    fun closeScreen(onClosed: () -> Unit) {
+        if (!close()) return
+        val pending = saving
+        if (pending == null || pending.isCompleted) {
+            onClosed()
+            return
+        }
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                withContext(NonCancellable) { pending.join() }
+            } finally {
+                onClosed()
+            }
+        }
     }
 
     /**
      * Saves in the background, after the earlier save. It keeps going when the screen is closed at once (the view
      * model is then cleared), so a finished or abandoned round is never lost.
      */
-    private fun save(block: suspend () -> Unit) {
+    private fun save(block: suspend () -> OperationResult<Unit, *>) {
         val previous = saving
         saving = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             withContext(NonCancellable) {
                 previous?.join()
-                block()
+                if (block() is OperationResult.Error) {
+                    snackbarController?.showSnackbar(
+                        UiText.StringRes(Res.string.test_save_error),
+                        kind = SnackbarKind.ERROR,
+                    )
+                }
             }
         }
     }

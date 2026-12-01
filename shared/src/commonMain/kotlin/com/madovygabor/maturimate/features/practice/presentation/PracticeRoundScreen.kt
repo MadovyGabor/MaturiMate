@@ -27,12 +27,12 @@ fun PracticeRoundScreen(topicIds: List<Long>, count: Int, mode: PracticeMode, on
         when (mode) {
             PracticeMode.MISTAKES -> Res.string.practice_mistakes_title
             PracticeMode.REVIEW -> Res.string.review_round_title
-            else -> Res.string.practice_free_title
+            PracticeMode.FREE, PracticeMode.TOPIC -> Res.string.practice_free_title
         }
     )
     val viewModel: TestSessionViewModel = koinViewModel(
         qualifier = named(PRACTICE_ROUND),
         key = "practice$mode${topicIds.joinToString(",")}x$count",
     ) { parametersOf(topicIds, count, title, mode) }
-    RoundScreen(viewModel, onClose)
+    RoundScreen(viewModel, onClose, titleOverride = title)
 }

@@ -1,13 +1,31 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
 import com.madovygabor.maturimate.core.domain.error.OperationResult
+import com.madovygabor.maturimate.core.presentation.utils.UiText
+import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarController
+import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarKind
+import com.madovygabor.maturimate.features.learning.domain.Answer
+import com.madovygabor.maturimate.features.learning.domain.AnswerResult
 import com.madovygabor.maturimate.features.learning.domain.LearningError
+import com.madovygabor.maturimate.features.learning.domain.RoundEntry
+import com.madovygabor.maturimate.features.learning.domain.RoundKind
+import com.madovygabor.maturimate.features.learning.domain.RoundSource
+import com.madovygabor.maturimate.features.learning.domain.RoundStart
 import com.madovygabor.maturimate.features.learning.domain.model.Attempt
 import com.madovygabor.maturimate.features.learning.domain.model.AttemptStatus
+import com.madovygabor.maturimate.features.learning.domain.model.KeySlot
+import com.madovygabor.maturimate.features.learning.domain.model.OptionRole
+import com.madovygabor.maturimate.features.learning.domain.model.Task
+import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
+import com.madovygabor.maturimate.features.learning.domain.model.TaskOption
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
 import com.madovygabor.maturimate.testutil.awaitCondition
 import com.madovygabor.maturimate.testutil.awaitFirst
 import com.madovygabor.maturimate.testutil.runOnMain
+import kotlinx.coroutines.CompletableDeferred
+import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.test_save_error
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -98,5 +116,147 @@ class TestSessionViewModelResultTest : TestSessionViewModelTestBase() {
         assertEquals(0, viewModel.current.index)
         assertEquals(emptyList(), viewModel.current.entries)
         awaitCondition { (progress.attemptsOfUnit(51) as OperationResult.Success).data.size == 2 }
+    }
+
+    @Test
+    fun closeScreenAndLoadAwaitInFlightSavesBeforeContinuing() = runOnMain {
+        val sampleTask = Task(
+            id = 600L,
+            topicId = 1L,
+            format = TaskFormat.MC_SINGLE,
+            questionText = "Kérdés?",
+            explanation = null,
+            maxPoints = 1,
+            answerWordLimit = null,
+            isActive = true,
+            options = listOf(
+                TaskOption("A", "jó", OptionRole.ANSWER),
+                TaskOption("B", "rossz", OptionRole.ANSWER),
+            ),
+            key = listOf(KeySlot(1, "A", null)),
+            acceptedAnswers = emptyList(),
+            attachments = emptyList(),
+        )
+        val abandonGate = CompletableDeferred<Unit>()
+        var starts = 0
+        val source = object : RoundSource {
+            override val kind = RoundKind.TEST
+            override suspend fun start(random: Random): RoundStart {
+                starts++
+                return RoundStart.Ready("Teszt", listOf(sampleTask, sampleTask.copy(id = 601L)), "att-$starts")
+            }
+            override suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+            override suspend fun finish(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+            override suspend fun abandon(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> {
+                abandonGate.await()
+                return OperationResult.Success(Unit)
+            }
+        }
+        val vm = TestSessionViewModel(source, Random(1))
+        vm.ready()
+        assertEquals(1, starts)
+
+        var closedCount = 0
+        val closedDone = CompletableDeferred<Unit>()
+        vm.closeScreen {
+            closedCount++
+            closedDone.complete(Unit)
+        }
+        vm.closeScreen { closedCount++ }
+        assertEquals(0, closedCount)
+
+        abandonGate.complete(Unit)
+        closedDone.await()
+        assertEquals(1, closedCount)
+
+        vm.load()
+        vm.state.awaitFirst { it is TestUiState.Ready }
+        assertEquals(2, starts)
+    }
+
+    @Test
+    fun practiceCloseScreenShowsResultFirstThenClosesOnce() = runOnMain {
+        val sampleTask = Task(
+            id = 602L,
+            topicId = 1L,
+            format = TaskFormat.MC_SINGLE,
+            questionText = "Kérdés?",
+            explanation = null,
+            maxPoints = 1,
+            answerWordLimit = null,
+            isActive = true,
+            options = listOf(
+                TaskOption("A", "jó", OptionRole.ANSWER),
+                TaskOption("B", "rossz", OptionRole.ANSWER),
+            ),
+            key = listOf(KeySlot(1, "A", null)),
+            acceptedAnswers = emptyList(),
+            attachments = emptyList(),
+        )
+        var finishedCalls = 0
+        val source = object : RoundSource {
+            override val kind = RoundKind.PRACTICE
+            override suspend fun start(random: Random) = RoundStart.Ready("Gyakorlás", listOf(sampleTask, sampleTask.copy(id = 603L)), "p1")
+            override suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+            override suspend fun finish(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> {
+                finishedCalls++
+                return OperationResult.Success(Unit)
+            }
+            override suspend fun abandon(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+        }
+        val vm = TestSessionViewModel(source, Random(1))
+        vm.ready()
+        vm.select("A")
+        vm.check()
+
+        var closedCount = 0
+        vm.closeScreen { closedCount++ }
+        assertIs<TestUiState.Result>(vm.state.value)
+        assertEquals(0, closedCount)
+
+        val done = CompletableDeferred<Unit>()
+        vm.closeScreen {
+            closedCount++
+            done.complete(Unit)
+        }
+        done.await()
+        vm.closeScreen { closedCount++ }
+        assertEquals(1, closedCount)
+        assertEquals(1, finishedCalls)
+    }
+
+    @Test
+    fun saveFailureEmitsTestSaveErrorSnackbar() = runOnMain {
+        val sampleTask = Task(
+            id = 604L,
+            topicId = 1L,
+            format = TaskFormat.MC_SINGLE,
+            questionText = "Kérdés?",
+            explanation = null,
+            maxPoints = 1,
+            answerWordLimit = null,
+            isActive = true,
+            options = listOf(TaskOption("A", "jó", OptionRole.ANSWER)),
+            key = listOf(KeySlot(1, "A", null)),
+            acceptedAnswers = emptyList(),
+            attachments = emptyList(),
+        )
+        val source = object : RoundSource {
+            override val kind = RoundKind.TEST
+            override suspend fun start(random: Random) = RoundStart.Ready("Teszt", listOf(sampleTask), "att-err")
+            override suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): OperationResult<Unit, LearningError> =
+                OperationResult.Error(LearningError.DATABASE_ERROR)
+            override suspend fun finish(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+            override suspend fun abandon(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> = OperationResult.Success(Unit)
+        }
+        val snackbar = SnackbarController()
+        val vm = TestSessionViewModel(source, Random(1), snackbarController = snackbar)
+        vm.ready()
+        vm.select("A")
+        vm.check()
+
+        val event = snackbar.events.awaitFirst()
+        assertEquals(UiText.StringRes(Res.string.test_save_error), event.message)
+        assertEquals(SnackbarKind.ERROR, event.kind)
     }
 }
