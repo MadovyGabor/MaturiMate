@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
@@ -66,14 +68,21 @@ fun AppFeedbackSheet(
                 Icon(if (correct) Icons.Rounded.Check else Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(MaterialTheme.layout.icon))
                 Text(title, style = MaterialTheme.typography.titleMedium)
             }
-            lines.forEach { line ->
-                Text(
-                    buildAnnotatedString {
-                        if (line.label != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.label + " ") }
-                        append(richText(line.text))
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            if (lines.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(spacing.space2),
+                ) {
+                    lines.forEach { line ->
+                        Text(
+                            buildAnnotatedString {
+                                if (line.label != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.label + " ") }
+                                append(richText(line.text))
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
             }
             Button(
                 onClick = onNext,

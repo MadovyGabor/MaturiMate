@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.utils.AppRichText
@@ -54,10 +57,13 @@ fun AppMatchPair(
     val spacing = MaterialTheme.spacing
     val look = answerColors(state)
     val checked = state == AnswerState.CORRECT || state == AnswerState.WRONG
+    val stateDesc = answerStateDescription(state)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = layout.choiceCardMinHeight)
+            .focusRing(MaterialTheme.shapes.medium)
+            .semantics { if (stateDesc != null) stateDescription = stateDesc }
             .selectable(selected = active, enabled = enabled, onClick = onClick, role = Role.RadioButton),
         shape = MaterialTheme.shapes.medium,
         color = if (checked) look.container else colors.surfaceContainerLow,
@@ -76,7 +82,11 @@ fun AppMatchPair(
                     shape = MaterialTheme.shapes.small,
                     color = if (answer == null) colors.surfaceContainerLowest else if (checked) look.container else colors.primaryContainer,
                     contentColor = if (answer == null) colors.onSurfaceVariant else if (checked) look.content else colors.onPrimaryContainer,
-                    border = BorderStroke(layout.borderThin, if (answer == null) colors.outline else colors.primary),
+                    border = when {
+                        answer == null -> BorderStroke(layout.borderThin, colors.outline)
+                        checked -> look.border
+                        else -> BorderStroke(layout.borderThin, colors.primary)
+                    },
                 ) {
                     Box(Modifier.padding(horizontal = spacing.space3, vertical = spacing.space2), contentAlignment = Alignment.Center) {
                         Text(answer ?: placeholder, style = MaterialTheme.typography.labelLarge)

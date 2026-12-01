@@ -21,20 +21,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.utils.richText
+import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.test_result_collapsed
+import maturimate.shared.generated.resources.test_result_expanded
+import maturimate.shared.generated.resources.test_state_correct
+import maturimate.shared.generated.resources.test_state_wrong
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One task in the result of a round (docs/design-system/components/ResultRow.md): a check or an X and the question.
@@ -53,10 +63,22 @@ fun AppResultRow(
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     val mark = if (correct) MaterialTheme.extendedColors.success else colors.error
+    val statusText = stringResource(if (correct) Res.string.test_state_correct else Res.string.test_state_wrong)
+    val rowStateDesc = if (lines.isNotEmpty()) {
+        val expandText = stringResource(if (open) Res.string.test_result_expanded else Res.string.test_result_collapsed)
+        "$statusText, $expandText"
+    } else {
+        statusText
+    }
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRing(MaterialTheme.shapes.medium)
+            .clip(MaterialTheme.shapes.medium)
+            .semantics { stateDescription = rowStateDesc }
+            .clickable(enabled = lines.isNotEmpty(), role = Role.Button) { open = !open },
         shape = MaterialTheme.shapes.medium,
         color = colors.surfaceContainerLow,
         contentColor = colors.onBackground,
@@ -64,7 +86,6 @@ fun AppResultRow(
     ) {
         Column(
             modifier = Modifier
-                .clickable(enabled = lines.isNotEmpty(), role = Role.Button) { open = !open }
                 .heightIn(min = layout.touchTarget)
                 .padding(spacing.space3),
             verticalArrangement = Arrangement.spacedBy(spacing.space2),

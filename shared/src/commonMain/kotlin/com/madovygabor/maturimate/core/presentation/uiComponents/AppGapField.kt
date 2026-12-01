@@ -1,12 +1,18 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -15,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 
@@ -34,30 +42,54 @@ fun AppGapField(
     modifier: Modifier = Modifier,
     state: AnswerState = AnswerState.DEFAULT,
     readOnly: Boolean = false,
+    imeAction: ImeAction = ImeAction.Next,
+    onImeAction: (() -> Unit)? = null,
 ) {
     val look = answerColors(state)
     val colors = MaterialTheme.colorScheme
+    val layout = MaterialTheme.layout
+    val spacing = MaterialTheme.spacing
+    val stateDesc = answerStateDescription(state)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier
-            .width(MaterialTheme.layout.gapFieldWidth)
-            .height(MaterialTheme.layout.gapSlotHeight)
-            .semantics { contentDescription = description },
+            .defaultMinSize(minWidth = layout.gapFieldWidth, minHeight = layout.gapSlotHeight)
+            .focusRing(MaterialTheme.shapes.small)
+            .semantics {
+                contentDescription = description
+                if (stateDesc != null) stateDescription = stateDesc
+            },
         readOnly = readOnly,
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = look.content),
         cursorBrush = SolidColor(colors.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        keyboardActions = if (onImeAction != null) {
+            KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() }, onGo = { onImeAction() })
+        } else {
+            KeyboardActions.Default
+        },
         decorationBox = { inner ->
             Surface(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.defaultMinSize(minWidth = layout.gapFieldWidth, minHeight = layout.gapSlotHeight),
                 shape = MaterialTheme.shapes.small,
                 color = if (state == AnswerState.DEFAULT) colors.surfaceContainerLowest else look.container,
                 contentColor = look.content,
                 border = look.border,
             ) {
-                Box(Modifier.padding(horizontal = MaterialTheme.spacing.space2), contentAlignment = Alignment.CenterStart) { inner() }
+                Row(
+                    modifier = Modifier.padding(horizontal = spacing.space2),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.space1),
+                ) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { inner() }
+                    when (state) {
+                        AnswerState.CORRECT -> Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
+                        AnswerState.WRONG -> Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
+                        else -> Unit
+                    }
+                }
             }
         },
     )

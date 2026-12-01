@@ -1,19 +1,33 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
+import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.test_state_empty
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A gap in a sentence that is filled from a word list (docs/design-system/components/GapSlot.md). Empty it shows
@@ -31,20 +45,40 @@ fun AppGapSlot(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    description: String? = null,
 ) {
+    val layout = MaterialTheme.layout
+    val spacing = MaterialTheme.spacing
     val look = answerColors(state)
+    val emptyLabel = if (word == null) stringResource(Res.string.test_state_empty) else null
+    val stateDesc = answerStateDescription(state, emptyLabel = emptyLabel)
     Surface(
         modifier = modifier
-            .defaultMinSize(minWidth = MaterialTheme.layout.gapSlotMinWidth)
-            .height(MaterialTheme.layout.gapSlotHeight)
+            .defaultMinSize(minWidth = layout.gapSlotMinWidth)
+            .heightIn(min = layout.gapSlotHeight)
+            .focusRing(MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.small)
+            .semantics {
+                if (description != null) contentDescription = description
+                if (stateDesc != null) stateDescription = stateDesc
+            }
             .selectable(selected = word != null, enabled = enabled, onClick = onClick, role = Role.Button),
         shape = MaterialTheme.shapes.small,
         color = if (word == null) MaterialTheme.colorScheme.surfaceContainerLowest else look.container,
         contentColor = if (word == null) MaterialTheme.colorScheme.onSurfaceVariant else look.content,
         border = look.border,
     ) {
-        Box(Modifier.padding(horizontal = MaterialTheme.spacing.space3), contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.padding(horizontal = spacing.space3, vertical = spacing.space1),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.space1, Alignment.CenterHorizontally),
+        ) {
             Text(word ?: number.toString(), style = MaterialTheme.typography.labelLarge)
+            when (state) {
+                AnswerState.CORRECT -> Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
+                AnswerState.WRONG -> Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
+                else -> Unit
+            }
         }
     }
 }

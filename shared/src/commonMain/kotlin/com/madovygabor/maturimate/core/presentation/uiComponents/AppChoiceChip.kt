@@ -19,6 +19,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -27,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.motion
 import com.madovygabor.maturimate.core.presentation.theme.pressScale
@@ -43,6 +45,7 @@ fun AppChoiceChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val layout = MaterialTheme.layout
@@ -57,7 +60,9 @@ fun AppChoiceChip(
     Row(
         modifier = modifier
             .pressScale(source)
+            .alpha(if (enabled) 1f else 0.6f)
             .heightIn(min = layout.touchTarget)
+            .focusRing(chipShape)
             .clip(chipShape)
             .drawBehind {
                 drawRect(container.value)
@@ -74,6 +79,7 @@ fun AppChoiceChip(
             }
             .selectable(
                 selected = selected,
+                enabled = enabled,
                 interactionSource = source,
                 indication = LocalIndication.current,
                 role = Role.RadioButton,

@@ -22,10 +22,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.utils.AppRichText
+import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.test_state_correct
+import maturimate.shared.generated.resources.test_state_wrong
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * How an answer looks. After checking, the answer the student gave is [CORRECT] or [WRONG], the right one is
@@ -53,6 +60,15 @@ internal fun answerColors(state: AnswerState): AnswerColors {
     }
 }
 
+/** Localized TalkBack state description for an answer control; null when no extra status applies. */
+@Composable
+internal fun answerStateDescription(state: AnswerState, emptyLabel: String? = null): String? = when (state) {
+    AnswerState.CORRECT -> stringResource(Res.string.test_state_correct)
+    AnswerState.WRONG -> stringResource(Res.string.test_state_wrong)
+    AnswerState.DEFAULT -> emptyLabel
+    AnswerState.SELECTED, AnswerState.DIMMED -> null
+}
+
 /**
  * One option of a multiple-choice task, with a letter (docs/design-system/components/AnswerOption.md).
  * A right or wrong option also shows a check or an X, so the state is not shown by color alone.
@@ -72,11 +88,14 @@ fun AppAnswerOption(
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
     val look = answerColors(state)
+    val stateDesc = answerStateDescription(state)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (state == AnswerState.DIMMED) 0.55f else 1f)
             .heightIn(min = layout.answerOptionMinHeight)
+            .focusRing(MaterialTheme.shapes.medium)
+            .semantics { if (stateDesc != null) stateDescription = stateDesc }
             .selectable(selected = state == AnswerState.SELECTED, enabled = enabled, onClick = onClick, role = Role.RadioButton),
         shape = MaterialTheme.shapes.medium,
         color = look.container,
