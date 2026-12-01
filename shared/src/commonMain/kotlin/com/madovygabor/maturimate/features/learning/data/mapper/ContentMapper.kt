@@ -3,6 +3,7 @@ package com.madovygabor.maturimate.features.learning.data.mapper
 import com.madovygabor.maturimate.database.content.Learning_unit
 import com.madovygabor.maturimate.database.content.Page_block
 import com.madovygabor.maturimate.database.content.SelectById
+import com.madovygabor.maturimate.database.content.SelectByIds
 import com.madovygabor.maturimate.database.content.SelectUnitTasks
 import com.madovygabor.maturimate.database.content.Task_accepted_answer
 import com.madovygabor.maturimate.database.content.Task_attachment
@@ -99,17 +100,66 @@ fun SelectById.toDomain(
     keys: List<Task_key>,
     acceptedAnswers: List<Task_accepted_answer>,
     attachments: List<Task_attachment>,
+): Task = buildTask(
+    taskId = task_id,
+    topicId = topic_id,
+    formatCode = format_code,
+    questionText = question_text,
+    explanation = explanation,
+    maxPoints = max_points,
+    answerWordLimit = answer_word_limit,
+    isActive = is_active,
+    options = options,
+    keys = keys,
+    acceptedAnswers = acceptedAnswers,
+    attachments = attachments,
+)
+
+/** Builds a task from a bulk [SelectByIds] row and the rows it owns. */
+fun SelectByIds.toDomain(
+    options: List<Task_option>,
+    keys: List<Task_key>,
+    acceptedAnswers: List<Task_accepted_answer>,
+    attachments: List<Task_attachment>,
+): Task = buildTask(
+    taskId = task_id,
+    topicId = topic_id,
+    formatCode = format_code,
+    questionText = question_text,
+    explanation = explanation,
+    maxPoints = max_points,
+    answerWordLimit = answer_word_limit,
+    isActive = is_active,
+    options = options,
+    keys = keys,
+    acceptedAnswers = acceptedAnswers,
+    attachments = attachments,
+)
+
+private fun buildTask(
+    taskId: Long,
+    topicId: Long,
+    formatCode: String,
+    questionText: String,
+    explanation: String?,
+    maxPoints: Long,
+    answerWordLimit: Long?,
+    isActive: Boolean,
+    options: List<Task_option>,
+    keys: List<Task_key>,
+    acceptedAnswers: List<Task_accepted_answer>,
+    attachments: List<Task_attachment>,
 ): Task {
     val labels = options.associate { it.option_id to it.option_label }
     return Task(
-        id = task_id,
-        topicId = topic_id,
-        format = TaskFormat.valueOf(format_code),
-        questionText = question_text,
+        id = taskId,
+        topicId = topicId,
+        format = TaskFormat.valueOf(formatCode),
+        questionText = questionText,
         explanation = explanation,
-        maxPoints = max_points.toInt(),
-        answerWordLimit = answer_word_limit?.toInt(),
-        isActive = is_active,
+        maxPoints = maxPoints.toInt(),
+        answerWordLimit = answerWordLimit?.toInt(),
+        isActive = isActive,
         options = options.map { TaskOption(it.option_label, it.option_text, OptionRole.valueOf(it.option_role), it.why) },
         key = keys.map { KeySlot(it.answer_slot.toInt(), labels.getValue(it.option_id), it.prompt_option_id?.let(labels::getValue)) },
         acceptedAnswers = acceptedAnswers.map { AcceptedAnswer(it.answer_slot.toInt(), it.answer_text, it.case_sensitive) },

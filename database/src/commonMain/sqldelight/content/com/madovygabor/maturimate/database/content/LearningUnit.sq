@@ -81,6 +81,11 @@ SELECT * FROM learning_unit
 WHERE topic_id = :topicId AND is_published = 1
 ORDER BY sort_order;
 
+selectAllPublished:
+SELECT * FROM learning_unit
+WHERE is_published = 1
+ORDER BY sort_order, learning_unit_id;
+
 selectById:
 SELECT * FROM learning_unit WHERE learning_unit_id = :learningUnitId;
 

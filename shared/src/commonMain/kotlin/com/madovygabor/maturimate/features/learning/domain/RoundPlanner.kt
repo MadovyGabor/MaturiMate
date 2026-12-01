@@ -14,7 +14,7 @@ object RoundPlanner {
 
     /** The ids of the tasks of the round, in the order they are asked. */
     fun plan(tasks: List<UnitTask>, roundSize: Int, random: Random = Random.Default): List<Long> {
-        val active = tasks.filter { it.isActive }
+        val active = tasks.filter { it.isActive }.distinctBy { it.taskId }
         val required = active.filter { it.isCore }
         val others = active.filterNot { it.isCore }.shuffled(random)
         val fill = (roundSize - required.size).coerceAtLeast(0)

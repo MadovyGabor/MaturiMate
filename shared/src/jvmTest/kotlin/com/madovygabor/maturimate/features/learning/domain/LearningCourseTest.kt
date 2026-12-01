@@ -195,6 +195,40 @@ class LearningCourseTest {
     }
 
     @Test
+    fun unknownSubjectPartsIsNotFoundAndEmptyBranchKeepsFinalTestLocked() = runBlocking {
+        assertEquals(OperationResult.Error(LearningError.NOT_FOUND), course().parts(999L))
+
+        // Add a parent topic with an empty child topic and a FINAL test: total below is 0, so FINAL stays TODO.
+        database.topicQueries.insert(Topic(20, 1, null, "Üres rész", null, 2, true))
+        database.topicQueries.insert(Topic(21, null, 20, "Üres téma", null, 1, true))
+        database.practice(71, 20, 1, "FINAL")
+
+        val branch = course().topic(20).data() as TopicLevel.Branch
+        assertEquals(StepState.TODO, branch.finalTest!!.state)
+    }
+
+    @Test
+    fun courseReadsOnlyCourseSnapshotOncePerListingCall() = runBlocking {
+        var snapshotCalls = 0
+        val counted = object : ContentRepository by content {
+            override suspend fun courseSnapshot(): OperationResult<CourseSnapshot, LearningError> {
+                snapshotCalls++
+                return content.courseSnapshot()
+            }
+        }
+        val countedCourse = LearningCourse(
+            counted,
+            object : ProgressRepository by unsupported<ProgressRepository>() {
+                override suspend fun unitProgress(): OperationResult<List<UnitProgress>, LearningError> =
+                    OperationResult.Success(emptyList())
+            },
+        )
+        countedCourse.subjects().data()
+        countedCourse.topic(10).data()
+        assertEquals(2, snapshotCalls)
+    }
+
+    @Test
     fun aGuestWhoHasDoneALessonSeesTheSignUpAsTheNextStep() = runBlocking {
         // an account goes on as before
         val account = course(50).topic(11).data() as TopicLevel.Path

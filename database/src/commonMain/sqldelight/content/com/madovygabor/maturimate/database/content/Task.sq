@@ -82,6 +82,11 @@ SELECT task.*, task_format.code AS format_code, task_format.answer_mode
 FROM task JOIN task_format USING (task_format_id)
 WHERE task_id = :taskId;
 
+selectByIds:
+SELECT task.*, task_format.code AS format_code, task_format.answer_mode
+FROM task JOIN task_format USING (task_format_id)
+WHERE task_id IN :taskIds;
+
 selectActiveByTopic:
 SELECT * FROM task WHERE topic_id = :topicId AND is_active = 1 ORDER BY task_id;
 
@@ -89,14 +94,27 @@ selectOptions:
 -- in the order of the content file (the ids follow the position), not by label: "I" (true) comes before "H" (false)
 SELECT * FROM task_option WHERE task_id = :taskId ORDER BY option_role, option_id;
 
+selectOptionsByTaskIds:
+-- in the order of the content file (the ids follow the position), not by label: "I" (true) comes before "H" (false)
+SELECT * FROM task_option WHERE task_id IN :taskIds ORDER BY task_id, option_role, option_id;
+
 selectKeys:
 SELECT * FROM task_key WHERE task_id = :taskId ORDER BY answer_slot;
+
+selectKeysByTaskIds:
+SELECT * FROM task_key WHERE task_id IN :taskIds ORDER BY task_id, answer_slot;
 
 selectAcceptedAnswers:
 SELECT * FROM task_accepted_answer WHERE task_id = :taskId ORDER BY answer_slot;
 
+selectAcceptedAnswersByTaskIds:
+SELECT * FROM task_accepted_answer WHERE task_id IN :taskIds ORDER BY task_id, answer_slot;
+
 selectAttachments:
 SELECT * FROM task_attachment WHERE task_id = :taskId;
+
+selectAttachmentsByTaskIds:
+SELECT * FROM task_attachment WHERE task_id IN :taskIds;
 
 insert:
 INSERT INTO task VALUES ?;

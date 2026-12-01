@@ -329,6 +329,16 @@ class PracticeRoundViewModelTest {
     }
 
     @Test
+    fun reviewWithMissingOrMultipleTopicIdsFailsSafely() = runOnMain {
+        assertIs<TestUiState.Failed>(
+            TestSessionViewModel(PracticeRoundSource(emptyList(), 5, "Átismétlés", catalog, content, recorder, PracticeMode.REVIEW), Random(1)).ready()
+        )
+        assertIs<TestUiState.Failed>(
+            TestSessionViewModel(PracticeRoundSource(listOf(11L, 12L), 5, "Átismétlés", catalog, content, recorder, PracticeMode.REVIEW), Random(1)).ready()
+        )
+    }
+
+    @Test
     fun closingATestAfterAnswersStillLeavesIt() = runOnMain {
         // a test keeps its old behaviour: the close button abandons the attempt and closes at once
         val viewModel = TestSessionViewModel(51, content, recorder, Random(1))

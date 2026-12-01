@@ -25,6 +25,7 @@ import com.madovygabor.maturimate.features.auth.domain.AuthRepository
 import com.madovygabor.maturimate.features.auth.domain.AuthState
 import com.madovygabor.maturimate.features.auth.domain.SignedInAccount
 import com.madovygabor.maturimate.features.learning.domain.ContentRepository
+import com.madovygabor.maturimate.features.learning.domain.CourseSnapshot
 import com.madovygabor.maturimate.features.learning.domain.LearningError
 import com.madovygabor.maturimate.features.learning.domain.model.Subject
 import com.madovygabor.maturimate.features.learning.domain.model.Topic
@@ -140,8 +141,11 @@ class OnboardingSignInFlowTest {
 
     // the subjects tab reads the subjects and their root topics; every other call fails
     private object StarterContent : ContentRepository by noContent {
+        private val starterSubject = Subject(1, "HU_MJL", "Magyar", "Maďarčina", Track.HU, null)
         override suspend fun subjects(): OperationResult<List<Subject>, LearningError> =
-            OperationResult.Success(listOf(Subject(1, "HU_MJL", "Magyar", "Maďarčina", Track.HU, null)))
+            OperationResult.Success(listOf(starterSubject))
+        override suspend fun courseSnapshot(): OperationResult<CourseSnapshot, LearningError> =
+            OperationResult.Success(CourseSnapshot(listOf(starterSubject), emptyList(), emptyList()))
         override suspend fun rootTopics(subjectId: Long): OperationResult<List<Topic>, LearningError> =
             OperationResult.Success(emptyList())
     }

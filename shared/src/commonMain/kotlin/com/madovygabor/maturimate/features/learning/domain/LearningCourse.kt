@@ -10,6 +10,7 @@ import com.madovygabor.maturimate.features.learning.domain.model.PracticeKind
 import com.madovygabor.maturimate.features.learning.domain.model.StepCount
 import com.madovygabor.maturimate.features.learning.domain.model.StepKind
 import com.madovygabor.maturimate.features.learning.domain.model.StepState
+import com.madovygabor.maturimate.features.learning.domain.model.Subject
 import com.madovygabor.maturimate.features.learning.domain.model.SubjectBreakdown
 import com.madovygabor.maturimate.features.learning.domain.model.SubjectProgress
 import com.madovygabor.maturimate.features.learning.domain.model.Topic
@@ -34,12 +35,38 @@ class LearningCourse(
     private val isGuest: suspend () -> Boolean = { false },
 ) {
 
+    private class CourseIndex(snapshot: CourseSnapshot) {
+        val subjects: List<Subject> = snapshot.subjects
+        val topicsById: Map<Long, Topic> = snapshot.topics.associateBy { it.id }
+        private val rootsBySubject: Map<Long, List<Topic>> = snapshot.topics
+            .filter { it.parentTopicId == null && it.subjectId != null }
+            .groupBy { it.subjectId!! }
+            .mapValues { (_, list) -> list.sortedBy { it.orderIndex } }
+        private val childrenByParent: Map<Long, List<Topic>> = snapshot.topics
+            .filter { it.parentTopicId != null }
+            .groupBy { it.parentTopicId!! }
+            .mapValues { (_, list) -> list.sortedBy { it.orderIndex } }
+        private val unitsByTopic: Map<Long, List<LearningUnit>> = snapshot.units
+            .groupBy { it.topicId }
+            .mapValues { (_, list) -> list.sortedBy { it.sortOrder } }
+
+        fun rootsOf(subjectId: Long): List<Topic> = rootsBySubject[subjectId].orEmpty()
+        fun childrenOf(topicId: Long): List<Topic> = childrenByParent[topicId].orEmpty()
+        fun unitsOf(topicId: Long): List<LearningUnit> = unitsByTopic[topicId].orEmpty()
+
+        fun unitsBelow(topicId: Long): List<LearningUnit> =
+            unitsOf(topicId) + childrenOf(topicId).flatMap { unitsBelow(it.id) }
+    }
+
+    private suspend fun index(): CourseIndex = CourseIndex(content.courseSnapshot().orThrow())
+
     /** Every subject of the installed content with the user's progress in it. */
     suspend fun subjects(): OperationResult<List<SubjectProgress>, LearningError> = guarded {
         val done = completedUnits()
-        content.subjects().orThrow().map { subject ->
-            val parts = content.rootTopics(subject.id).orThrow()
-            val steps = parts.fold(StepCount.ZERO) { sum, part -> sum + count(part, done) }
+        val course = index()
+        course.subjects.map { subject ->
+            val parts = course.rootsOf(subject.id)
+            val steps = parts.fold(StepCount.ZERO) { sum, part -> sum + count(course, part, done) }
             SubjectProgress(subject.id, subject.code, parts.size, steps)
         }
     }
@@ -47,8 +74,11 @@ class LearningCourse(
     /** Every subject of the installed content with its done lessons and tests, in total and per big part. */
     suspend fun breakdown(): OperationResult<List<SubjectBreakdown>, LearningError> = guarded {
         val done = completedUnits()
-        content.subjects().orThrow().map { subject ->
-            val parts = content.rootTopics(subject.id).orThrow().map { part -> PartProgress(part, lessonsAndTests(unitsBelow(part), done)) }
+        val course = index()
+        course.subjects.map { subject ->
+            val parts = course.rootsOf(subject.id).map { part ->
+                PartProgress(part, lessonsAndTests(course.unitsBelow(part.id), done))
+            }
             SubjectBreakdown(subject.id, parts.fold(LessonTestCount.ZERO) { sum, part -> sum + part.count }, parts)
         }
     }
@@ -71,22 +101,23 @@ class LearningCourse(
      */
     suspend fun nextStep(afterUnitId: Long? = null): OperationResult<ContinueTarget?, LearningError> = guarded {
         val done = completedUnits()
+        val course = index()
         val steps = mutableListOf<ContinueTarget>()
-        for (subject in content.subjects().orThrow()) {
-            for (part in content.rootTopics(subject.id).orThrow()) collectSteps(subject.id, part, listOf(part.id), steps)
+        for (subject in course.subjects) {
+            for (part in course.rootsOf(subject.id)) collectSteps(course, subject.id, part, listOf(part.id), steps)
         }
         val start = steps.indexOfFirst { it.unit.id == afterUnitId }.coerceAtLeast(0)
         (steps.drop(start) + steps.take(start)).firstOrNull { it.unit.id !in done }
     }
 
-    private suspend fun collectSteps(subjectId: Long, topic: Topic, chain: List<Long>, into: MutableList<ContinueTarget>) {
-        val children = content.childTopics(topic.id).orThrow()
-        val units = content.units(topic.id).orThrow().sortedBy { it.sortOrder }
+    private fun collectSteps(course: CourseIndex, subjectId: Long, topic: Topic, chain: List<Long>, into: MutableList<ContinueTarget>) {
+        val children = course.childrenOf(topic.id)
+        val units = course.unitsOf(topic.id)
         if (children.isEmpty()) {
             units.forEach { into += ContinueTarget(subjectId, chain, topic.title, it, kindOf(it)) }
             return
         }
-        children.forEach { collectSteps(subjectId, it, chain + it.id, into) }
+        children.forEach { collectSteps(course, subjectId, it, chain + it.id, into) }
         units.filterIsInstance<LearningUnit.Practice>().filter { it.kind == PracticeKind.FINAL }
             .forEach { into += ContinueTarget(subjectId, chain, topic.title, it, StepKind.FINAL_TEST) }
     }
@@ -94,32 +125,35 @@ class LearningCourse(
     /** The big parts of a subject. */
     suspend fun parts(subjectId: Long): OperationResult<TopicLevel.Branch, LearningError> = guarded {
         val done = completedUnits()
-        val parts = content.rootTopics(subjectId).orThrow()
-        TopicLevel.Branch(title = null, parentTitle = null, topics = parts.map { summary(it, done) }, finalTest = null)
+        val course = index()
+        if (course.subjects.none { it.id == subjectId }) throw ReadFailure(LearningError.NOT_FOUND)
+        val parts = course.rootsOf(subjectId)
+        TopicLevel.Branch(title = null, parentTitle = null, topics = parts.map { summary(course, it, done) }, finalTest = null)
     }
 
     /** A topic: its topics when it has some, otherwise its path. */
     suspend fun topic(topicId: Long): OperationResult<TopicLevel, LearningError> = guarded {
         val done = completedUnits()
-        val topic = content.topic(topicId).orThrow()
-        val parentTitle = topic.parentTopicId?.let { content.topic(it).orThrow().title }
-        val children = content.childTopics(topicId).orThrow()
-        val units = content.units(topicId).orThrow()
+        val course = index()
+        val topic = course.topicsById[topicId] ?: throw ReadFailure(LearningError.NOT_FOUND)
+        val parentTitle = topic.parentTopicId?.let { course.topicsById[it]?.title ?: throw ReadFailure(LearningError.NOT_FOUND) }
+        val children = course.childrenOf(topicId)
+        val units = course.unitsOf(topicId)
 
         if (children.isEmpty()) {
             TopicLevel.Path(topic.title, parentTitle, steps(units, done, current(done)))
         } else {
-            val below = children.fold(StepCount.ZERO) { sum, child -> sum + count(child, done) }
+            val below = children.fold(StepCount.ZERO) { sum, child -> sum + count(course, child, done) }
             val final = units.filterIsInstance<LearningUnit.Practice>().firstOrNull { it.kind == PracticeKind.FINAL }
             val finalStep = final?.let {
                 val state = when {
                     it.id in done -> StepState.DONE
-                    below.done == below.total -> current(done)
+                    below.total > 0 && below.done == below.total -> current(done)
                     else -> StepState.TODO
                 }
                 PathStep(it, StepKind.FINAL_TEST, state)
             }
-            TopicLevel.Branch(topic.title, parentTitle, children.map { summary(it, done) }, finalStep)
+            TopicLevel.Branch(topic.title, parentTitle, children.map { summary(course, it, done) }, finalStep)
         }
     }
 
@@ -148,25 +182,20 @@ class LearningCourse(
         }
     }
 
-    private suspend fun summary(topic: Topic, done: Set<Long>): TopicSummary {
-        val units = unitsBelow(topic)
+    private fun summary(course: CourseIndex, topic: Topic, done: Set<Long>): TopicSummary {
+        val units = course.unitsBelow(topic.id)
         return TopicSummary(
             topic = topic,
             lessons = units.count { it is LearningUnit.Summary },
             steps = StepCount(units.count { it.id in done }, units.size),
-            childTopics = content.childTopics(topic.id).orThrow().size,
+            childTopics = course.childrenOf(topic.id).size,
         )
     }
 
-    private suspend fun count(topic: Topic, done: Set<Long>): StepCount {
-        val units = unitsBelow(topic)
+    private fun count(course: CourseIndex, topic: Topic, done: Set<Long>): StepCount {
+        val units = course.unitsBelow(topic.id)
         return StepCount(units.count { it.id in done }, units.size)
     }
-
-    /** The published units of a topic and of every published topic below it. */
-    private suspend fun unitsBelow(topic: Topic): List<LearningUnit> =
-        content.units(topic.id).orThrow() +
-            content.childTopics(topic.id).orThrow().flatMap { unitsBelow(it) }
 
     private suspend fun completedUnits(): Set<Long> =
         progress.unitProgress().orThrow().filter { it.status == UnitProgressStatus.COMPLETED }.map { it.learningUnitId }.toSet()

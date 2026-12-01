@@ -32,9 +32,17 @@ enum class LearningError : Error {
     DATABASE_ERROR,
 }
 
+/** Published catalog structure for course listing without N+1 database queries. */
+data class CourseSnapshot(
+    val subjects: List<Subject>,
+    val topics: List<Topic>,
+    val units: List<LearningUnit>,
+)
+
 /** Read access to the installed content. Only published topics and units are returned. */
 interface ContentRepository {
     suspend fun subjects(): OperationResult<List<Subject>, LearningError>
+    suspend fun courseSnapshot(): OperationResult<CourseSnapshot, LearningError>
     suspend fun rootTopics(subjectId: Long): OperationResult<List<Topic>, LearningError>
     suspend fun topic(topicId: Long): OperationResult<Topic, LearningError>
     suspend fun childTopics(topicId: Long): OperationResult<List<Topic>, LearningError>
@@ -46,6 +54,8 @@ interface ContentRepository {
     /** Tasks of a practice unit: core tasks first, then reserve tasks, each in unit order. */
     suspend fun unitTasks(learningUnitId: Long): OperationResult<List<UnitTask>, LearningError>
     suspend fun task(taskId: Long): OperationResult<Task, LearningError>
+    /** Bulk-loads tasks for the requested [taskIds] in a single database read lock, preserving available order. */
+    suspend fun tasks(taskIds: List<Long>): OperationResult<List<Task>, LearningError>
 }
 
 /** The local user's progress. Holds no rules: grading, unlocking and repetition are decided by use cases. */

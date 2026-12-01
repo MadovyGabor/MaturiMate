@@ -27,6 +27,11 @@ SELECT * FROM topic
 WHERE subject_id = :subjectId AND is_published = 1
 ORDER BY order_index;
 
+selectAllPublished:
+SELECT * FROM topic
+WHERE is_published = 1
+ORDER BY order_index, topic_id;
+
 selectChildren:
 SELECT * FROM topic
 WHERE parent_topic_id = :parentTopicId AND is_published = 1

@@ -7,6 +7,7 @@ import com.madovygabor.maturimate.database.content.Learning_unit
 import com.madovygabor.maturimate.features.learning.data.mapper.lessonPages
 import com.madovygabor.maturimate.features.learning.data.mapper.toDomain
 import com.madovygabor.maturimate.features.learning.domain.ContentRepository
+import com.madovygabor.maturimate.features.learning.domain.CourseSnapshot
 import com.madovygabor.maturimate.features.learning.domain.LearningError
 import com.madovygabor.maturimate.features.learning.domain.model.LearningUnit
 import com.madovygabor.maturimate.features.learning.domain.model.Subject
@@ -19,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
+private const val TASK_BATCH_SIZE = 500
+
 /** SQLDelight implementation of [ContentRepository] over the read-only content database. */
 class ContentRepositoryImpl(
     private val source: ContentDatabaseSource,
@@ -27,6 +30,14 @@ class ContentRepositoryImpl(
 
     override suspend fun subjects(): OperationResult<List<Subject>, LearningError> = read { db ->
         db.subjectQueries.selectAll().executeAsList().map { it.toDomain() }
+    }
+
+    override suspend fun courseSnapshot(): OperationResult<CourseSnapshot, LearningError> = read { db ->
+        CourseSnapshot(
+            subjects = db.subjectQueries.selectAll().executeAsList().map { it.toDomain() },
+            topics = db.topicQueries.selectAllPublished().executeAsList().map { it.toDomain() },
+            units = db.learningUnitQueries.selectAllPublished().executeAsList().map { it.toDomain() },
+        )
     }
 
     override suspend fun rootTopics(subjectId: Long): OperationResult<List<Topic>, LearningError> = read { db ->
@@ -66,6 +77,30 @@ class ContentRepositoryImpl(
             acceptedAnswers = q.selectAcceptedAnswers(taskId).executeAsList(),
             attachments = q.selectAttachments(taskId).executeAsList(),
         )
+    }
+
+    override suspend fun tasks(taskIds: List<Long>): OperationResult<List<Task>, LearningError> {
+        if (taskIds.isEmpty()) return read { emptyList() }
+        return read { db ->
+            val q = db.taskQueries
+            val byId = LinkedHashMap<Long, Task>(taskIds.size)
+            for (chunk in taskIds.distinct().chunked(TASK_BATCH_SIZE)) {
+                val rows = q.selectByIds(chunk).executeAsList()
+                val options = q.selectOptionsByTaskIds(chunk).executeAsList().groupBy { it.task_id }
+                val keys = q.selectKeysByTaskIds(chunk).executeAsList().groupBy { it.task_id }
+                val accepted = q.selectAcceptedAnswersByTaskIds(chunk).executeAsList().groupBy { it.task_id }
+                val attachments = q.selectAttachmentsByTaskIds(chunk).executeAsList().groupBy { it.task_id }
+                for (row in rows) {
+                    byId[row.task_id] = row.toDomain(
+                        options = options[row.task_id].orEmpty(),
+                        keys = keys[row.task_id].orEmpty(),
+                        acceptedAnswers = accepted[row.task_id].orEmpty(),
+                        attachments = attachments[row.task_id].orEmpty(),
+                    )
+                }
+            }
+            taskIds.mapNotNull { byId[it] }
+        }
     }
 
     /** A lesson also reads its pages and their blocks. */

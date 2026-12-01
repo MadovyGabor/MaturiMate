@@ -51,6 +51,7 @@ class PracticeRoundSource(
     override val kind = RoundKind.PRACTICE
 
     override suspend fun start(random: Random): RoundStart {
+        val reviewTopicId = if (mode == PracticeMode.REVIEW) topicIds.singleOrNull() ?: return RoundStart.Failed else null
         val ids = when (mode) {
             PracticeMode.FREE -> PracticePlanner.plan(catalog.pool(topicIds).dataOr { return RoundStart.Failed }, count, random)
             PracticeMode.MISTAKES -> {
@@ -66,10 +67,11 @@ class PracticeRoundSource(
             )
         }
         if (ids.isEmpty()) return if (mode == PracticeMode.MISTAKES) RoundStart.NoMistakes else RoundStart.Empty
-        val tasks = mutableListOf<Task>()
-        for (id in ids) tasks += (content.task(id) as? OperationResult.Success)?.data ?: return RoundStart.Failed
+        val loaded = (content.tasks(ids) as? OperationResult.Success)?.data ?: return RoundStart.Failed
+        val byId = loaded.associateBy { it.id }
+        val tasks = ids.map { byId[it] ?: return RoundStart.Failed }
         val started = when (mode) {
-            PracticeMode.REVIEW -> recorder.startReview(topicIds.single())
+            PracticeMode.REVIEW -> recorder.startReview(reviewTopicId!!)
             PracticeMode.MISTAKES -> recorder.startPractice(AttemptType.MISTAKE_PRACTICE)
             else -> recorder.startPractice(AttemptType.FREE_PRACTICE)
         }

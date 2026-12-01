@@ -68,4 +68,12 @@ class RoundPlannerTest {
             RoundPlanner.plan(tasks, roundSize = 6, random = Random(42)),
         )
     }
+
+    @Test
+    fun duplicateTaskIdsAreAskedAtMostOnce() {
+        val tasks = listOf(task(1), task(1, core = false), task(2, core = false), task(2, core = false))
+        val planned = RoundPlanner.plan(tasks, roundSize = 4, random = Random(3))
+        assertEquals(setOf(1L, 2L), planned.toSet())
+        assertEquals(2, planned.size)
+    }
 }

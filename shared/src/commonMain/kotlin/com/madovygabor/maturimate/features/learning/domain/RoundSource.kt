@@ -57,11 +57,11 @@ class UnitRoundSource(
     override suspend fun start(random: Random): RoundStart {
         val unit = (content.unit(unitId) as? OperationResult.Success)?.data as? LearningUnit.Practice ?: return RoundStart.Failed
         val unitTasks = (content.unitTasks(unitId) as? OperationResult.Success)?.data ?: return RoundStart.Failed
-        val tasks = mutableListOf<Task>()
-        for (id in RoundPlanner.plan(unitTasks, unit.roundSize, random)) {
-            tasks += (content.task(id) as? OperationResult.Success)?.data ?: return RoundStart.Failed
-        }
-        if (tasks.isEmpty()) return RoundStart.Empty
+        val ids = RoundPlanner.plan(unitTasks, unit.roundSize, random)
+        if (ids.isEmpty()) return RoundStart.Empty
+        val loaded = (content.tasks(ids) as? OperationResult.Success)?.data ?: return RoundStart.Failed
+        val byId = loaded.associateBy { it.id }
+        val tasks = ids.map { byId[it] ?: return RoundStart.Failed }
         val attemptId = (recorder.start(unitId) as? OperationResult.Success)?.data ?: return RoundStart.Failed
         return RoundStart.Ready(unit.title, tasks, attemptId)
     }
