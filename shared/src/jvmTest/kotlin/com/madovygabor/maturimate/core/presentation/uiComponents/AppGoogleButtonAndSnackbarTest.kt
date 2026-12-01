@@ -109,6 +109,10 @@ class AppSnackbarTest {
         show(SnackbarKind.ERROR, "Nem sikerült")
         onNodeWithContentDescription("Hiba").assertExists()
         onNodeWithContentDescription("Kész").assertDoesNotExist()
+
+        show(SnackbarKind.SUCCESS, "Elmentve")
+        onNodeWithContentDescription("Kész").assertExists()
+        onNodeWithContentDescription("Hiba").assertDoesNotExist()
     }
 
     @Test
@@ -118,5 +122,31 @@ class AppSnackbarTest {
         show(SnackbarKind.INFO, "Csak egy üzenet")
         onNodeWithContentDescription("Hiba").assertDoesNotExist()
         onNodeWithContentDescription("Kész").assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewMessageReplacesTheVisibleOneAtOnce() = runComposeUiTest {
+        setContent { AppTheme(darkTheme = false) { MainScaffoldWrapper { Box(Modifier.fillMaxSize()) } } }
+
+        show(SnackbarKind.INFO, "első")
+        show(SnackbarKind.INFO, "második")
+        waitUntil(timeoutMillis = TEST_TIMEOUT.inWholeMilliseconds) {
+            onAllNodes(androidx.compose.ui.test.hasText("első")).fetchSemanticsNodes().isEmpty()
+        }
+        onNodeWithText("második").assertExists()
+    }
+
+    @Test
+    fun dismissHidesTheVisibleSnackbarAndLetsItShowAgain() = runComposeUiTest {
+        setContent { AppTheme(darkTheme = false) { MainScaffoldWrapper { Box(Modifier.fillMaxSize()) } } }
+
+        show(SnackbarKind.INFO, "zárolva")
+        controller.dismiss()
+        waitUntil(timeoutMillis = TEST_TIMEOUT.inWholeMilliseconds) {
+            onAllNodes(androidx.compose.ui.test.hasText("zárolva")).fetchSemanticsNodes().isEmpty()
+        }
+
+        show(SnackbarKind.INFO, "zárolva")
+        onNodeWithText("zárolva").assertExists()
     }
 }

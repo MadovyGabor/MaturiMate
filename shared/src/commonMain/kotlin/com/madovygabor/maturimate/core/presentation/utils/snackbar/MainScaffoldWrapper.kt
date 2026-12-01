@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
@@ -54,20 +56,32 @@ fun MainScaffoldWrapper(content: @Composable (PaddingValues) -> Unit) {
     val snackbarController = koinInject<SnackbarController>()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Collect snackbar events throughout the app's lifecycle
-    LaunchedEffect(Unit) {
-        snackbarController.events.collect { event ->
-            // Use the suspend version of asString for non-composable context
-            val result = snackbarHostState.showSnackbar(
-                AppSnackbarVisuals(
-                    message = event.message.asStringSuspend(),
-                    actionLabel = event.action?.name,
-                    kind = event.kind,
-                )
-            )
-            // Handle action click
-            if (result == SnackbarResult.ActionPerformed) {
-                event.action?.action?.invoke()
+    // Collect snackbar signals throughout the app's lifecycle
+    LaunchedEffect(snackbarController) {
+        var currentJob: Job? = null
+        snackbarController.signals.collect { signal ->
+            currentJob?.cancel()
+            snackbarHostState.currentSnackbarData?.dismiss()
+            if (signal is SnackbarSignal.Show) {
+                val event = signal.event
+                currentJob = launch {
+                    try {
+                        // Use the suspend version of asString for non-composable context
+                        val result = snackbarHostState.showSnackbar(
+                            AppSnackbarVisuals(
+                                message = event.message.asStringSuspend(),
+                                actionLabel = event.action?.name,
+                                kind = event.kind,
+                            )
+                        )
+                        // Handle action click
+                        if (result == SnackbarResult.ActionPerformed) {
+                            event.action?.action?.invoke()
+                        }
+                    } finally {
+                        snackbarController.onDismissed(event)
+                    }
+                }
             }
         }
     }
