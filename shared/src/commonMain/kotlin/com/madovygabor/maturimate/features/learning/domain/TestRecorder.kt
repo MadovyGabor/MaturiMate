@@ -5,9 +5,6 @@ import com.madovygabor.maturimate.features.learning.domain.model.AttemptAnswer
 import com.madovygabor.maturimate.features.learning.domain.model.AttemptStatus
 import com.madovygabor.maturimate.features.learning.domain.model.AttemptType
 import com.madovygabor.maturimate.features.learning.domain.model.Task
-import com.madovygabor.maturimate.features.learning.domain.model.TaskProgress
-import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
-import com.madovygabor.maturimate.features.learning.domain.model.UnitProgressStatus
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -56,10 +53,8 @@ class TestRecorder(
     }
 
     /** A unit opened for the first time is `IN_PROGRESS` from now on; one that already has a row is left as it is. */
-    suspend fun markOpened(unitId: Long) {
-        val earlier = (progress.unitProgressOf(unitId) as? OperationResult.Success)?.data
-        if (earlier == null) progress.saveUnitProgress(UnitProgress(unitId, UnitProgressStatus.IN_PROGRESS, now(), null))
-    }
+    suspend fun markOpened(unitId: Long): OperationResult<Unit, LearningError> =
+        progress.markUnitOpened(unitId, now())
 
     /**
      * Starts a practice round of the given [type] (`FREE_PRACTICE` or `MISTAKE_PRACTICE`), which belongs to no unit
@@ -81,25 +76,18 @@ class TestRecorder(
     }
 
     /** Records the answer to [task] and counts it in the progress of the task. */
-    suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): RoundEntry {
+    suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): OperationResult<RoundEntry, LearningError> {
         val entry = RoundEntry(task, answer, result, earnedPoints(task, result), task.maxPoints)
         val time = now()
+        val saved = progress.recordRoundAnswer(AttemptAnswer(attemptId, task.id, entry.correct, entry.earnedPoints, entry.maxPoints, time, answer.describe()))
+        if (saved is OperationResult.Error) return OperationResult.Error(saved.error)
         tracker?.record(clock.lap(), tasks = 1)
-        progress.recordAnswer(AttemptAnswer(attemptId, task.id, entry.correct, entry.earnedPoints, entry.maxPoints, time, answer.describe()))
-        progress.recordTaskAnswer(task.id, entry.correct, time)
-        return entry
+        return OperationResult.Success(entry)
     }
 
-    /** Closes the round with its points and, when it is passed, marks the unit as done (a unit that is done stays done). */
-    suspend fun finish(attemptId: String, unitId: Long, entries: List<RoundEntry>): OperationResult<Unit, LearningError> {
-        val time = now()
-        val closed = close(attemptId, AttemptStatus.FINISHED, entries)
-        if (closed is OperationResult.Error) return closed
-        if (!passed(entries)) return OperationResult.Success(Unit)
-        val earlier = (progress.unitProgressOf(unitId) as? OperationResult.Success)?.data
-        if (earlier?.status == UnitProgressStatus.COMPLETED) return OperationResult.Success(Unit)
-        return progress.saveUnitProgress(UnitProgress(unitId, UnitProgressStatus.COMPLETED, earlier?.startedAt ?: time, time))
-    }
+    /** Closes the round with its points and, when it is passed, marks the unit as done in one transaction. */
+    suspend fun finish(attemptId: String, unitId: Long, entries: List<RoundEntry>): OperationResult<Unit, LearningError> =
+        close(attemptId, AttemptStatus.FINISHED, entries, completeUnitId = if (passed(entries)) unitId else null)
 
     /**
      * Closes a practice round with its points. Unlike [finish] it never touches the progress of a unit: practice
@@ -112,8 +100,19 @@ class TestRecorder(
     suspend fun abandon(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> =
         close(attemptId, AttemptStatus.ABANDONED, entries)
 
-    private suspend fun close(attemptId: String, status: AttemptStatus, entries: List<RoundEntry>) =
-        progress.finishAttempt(attemptId, status, now(), entries.sumOf { it.earnedPoints }, entries.sumOf { it.maxPoints })
+    private suspend fun close(
+        attemptId: String,
+        status: AttemptStatus,
+        entries: List<RoundEntry>,
+        completeUnitId: Long? = null,
+    ) = progress.finishRound(
+        attemptId = attemptId,
+        status = status,
+        finishedAt = now(),
+        earnedPoints = entries.sumOf { it.earnedPoints },
+        maxPoints = entries.sumOf { it.maxPoints },
+        completeUnitId = completeUnitId,
+    )
 
     companion object {
         /** A round is passed when every task of it is answered right. */

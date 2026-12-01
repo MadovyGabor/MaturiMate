@@ -58,7 +58,7 @@ class ProgressRepositoryImpl(
     ): OperationResult<String, LearningError> = run {
         val id = newAttemptId()
         database.transaction {
-            progress.abandonOpenAttempts(now().toEpochMilliseconds(), userId())
+            progress.abandonOpenAttempts(startedAt.toEpochMilliseconds(), userId())
             progress.insertAttempt(id, userId(), type.name, topicId, learningUnitId, startedAt.toEpochMilliseconds())
         }
         id
@@ -109,6 +109,40 @@ class ProgressRepositoryImpl(
         )
         Unit
     }.also { if (it is OperationResult.Success && progress.status == UnitProgressStatus.COMPLETED) onProgressSaved() }
+
+    override suspend fun markUnitOpened(learningUnitId: Long, startedAt: Instant): OperationResult<Unit, LearningError> = run {
+        progress.markUnitOpened(userId(), learningUnitId, startedAt.toEpochMilliseconds())
+        Unit
+    }
+
+    override suspend fun completeLesson(learningUnitId: Long, completedAt: Instant): OperationResult<Unit, LearningError> = run {
+        progress.completeLesson(userId(), learningUnitId, completedAt.toEpochMilliseconds())
+        Unit
+    }.also { if (it is OperationResult.Success) onProgressSaved() }
+
+    override suspend fun recordRoundAnswer(answer: AttemptAnswer): OperationResult<Unit, LearningError> = run {
+        val user = userId()
+        database.transaction {
+            progress.upsertAttemptAnswer(answer.toRow(user))
+            progress.recordTaskAnswer(user, answer.taskId, answer.answeredAt.toEpochMilliseconds(), if (answer.isCorrect) 1L else 0L)
+        }
+    }
+
+    override suspend fun finishRound(
+        attemptId: String,
+        status: AttemptStatus,
+        finishedAt: Instant,
+        earnedPoints: Int,
+        maxPoints: Int,
+        completeUnitId: Long?,
+    ): OperationResult<Unit, LearningError> = run {
+        val time = finishedAt.toEpochMilliseconds()
+        val user = userId()
+        database.transaction {
+            progress.finishAttempt(status.name, time, earnedPoints.toLong(), maxPoints.toLong(), attemptId)
+            if (completeUnitId != null) progress.markUnitCompleted(user, completeUnitId, time)
+        }
+    }.also { if (it is OperationResult.Success) onProgressSaved() }
 
     override suspend fun taskProgress(taskId: Long): OperationResult<TaskProgress?, LearningError> = run {
         progress.selectTaskProgress(userId(), taskId).executeAsOneOrNull()?.toDomain()

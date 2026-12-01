@@ -143,4 +143,13 @@ class RecentActivitiesTest {
         assertEquals(1, (recent.latest(limit = 1) as OperationResult.Success).data.size)
         assertEquals(2, (recent.latest() as OperationResult.Success).data.size)
     }
+
+    @Test
+    fun aTestRoundWithZeroMaxPointsDoesNotCountAsPassed() = runBlocking {
+        val id = (progress.startAttempt(AttemptType.UNIT_ROUND, null, 51, at(1_000)) as OperationResult.Success).data
+        progress.finishAttempt(id, AttemptStatus.FINISHED, at(2_000), earnedPoints = 0, maxPoints = 0)
+
+        val item = (recent.latest() as OperationResult.Success).data.single()
+        assertEquals(false, item.passed)
+    }
 }

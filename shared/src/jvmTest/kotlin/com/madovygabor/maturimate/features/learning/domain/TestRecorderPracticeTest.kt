@@ -46,7 +46,7 @@ class TestRecorderPracticeTest {
 
     private suspend fun answer(attemptId: String, label: String): RoundEntry {
         val answer = Answer.Choice(mapOf(1 to label))
-        return recorder.answer(attemptId, multipleChoice, answer, AnswerChecker.check(multipleChoice, answer))
+        return recorder.answer(attemptId, multipleChoice, answer, AnswerChecker.check(multipleChoice, answer)).data()
     }
 
     @Test

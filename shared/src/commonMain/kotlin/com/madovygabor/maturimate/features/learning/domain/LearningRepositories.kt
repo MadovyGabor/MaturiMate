@@ -73,6 +73,21 @@ interface ProgressRepository {
     /** The progress of one unit; null when it was never opened. */
     suspend fun unitProgressOf(learningUnitId: Long): OperationResult<UnitProgress?, LearningError>
     suspend fun saveUnitProgress(progress: UnitProgress): OperationResult<Unit, LearningError>
+    /** Marks a unit as opened (`IN_PROGRESS`) only if no row exists yet, so a completed unit is never downgraded. */
+    suspend fun markUnitOpened(learningUnitId: Long, startedAt: Instant): OperationResult<Unit, LearningError>
+    /** Marks a lesson as completed while preserving any earlier start time. */
+    suspend fun completeLesson(learningUnitId: Long, completedAt: Instant): OperationResult<Unit, LearningError>
+    /** Records an attempt answer and updates the task repetition counters in a single transaction. */
+    suspend fun recordRoundAnswer(answer: AttemptAnswer): OperationResult<Unit, LearningError>
+    /** Finishes or abandons an attempt and optionally marks a unit completed in a single transaction. */
+    suspend fun finishRound(
+        attemptId: String,
+        status: AttemptStatus,
+        finishedAt: Instant,
+        earnedPoints: Int,
+        maxPoints: Int,
+        completeUnitId: Long? = null,
+    ): OperationResult<Unit, LearningError>
 
     suspend fun taskProgress(taskId: Long): OperationResult<TaskProgress?, LearningError>
     /** The time of the newest answer of every task answered, in any round (the review of old material). */

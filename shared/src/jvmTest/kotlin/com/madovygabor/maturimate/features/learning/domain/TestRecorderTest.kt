@@ -3,6 +3,7 @@ package com.madovygabor.maturimate.features.learning.domain
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.madovygabor.maturimate.core.database.LocalUserProvider
 import com.madovygabor.maturimate.core.database.foreignKeysOn
+import com.madovygabor.maturimate.core.di.sharedModule
 import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.database.user.UserDatabase
 import com.madovygabor.maturimate.features.learning.data.ProgressRepositoryImpl
@@ -19,8 +20,13 @@ import com.madovygabor.maturimate.testutil.data
 import com.madovygabor.maturimate.testutil.testDbDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -51,7 +57,7 @@ class TestRecorderTest {
     )
 
     private suspend fun answer(attemptId: String, task: Task, answer: Answer) =
-        recorder.answer(attemptId, task, answer, AnswerChecker.check(task, answer))
+        recorder.answer(attemptId, task, answer, AnswerChecker.check(task, answer)).data()
 
     @Test
     fun answersCountTheirTimeAndTasksTowardsTheDailyGoal() = runBlocking {
@@ -228,5 +234,33 @@ class TestRecorderTest {
     fun theAnswerIsDescribedAsShortText() {
         assertEquals("1=B;2=A", Answer.Choice(mapOf(2 to "A", 1 to "B")).describe())
         assertEquals("1=azonosít;2=x", Answer.Typed(mapOf(1 to "azonosít", 2 to "x")).describe())
+    }
+
+    @Test
+    fun answerFailureReturnsErrorWithoutRecordingStudyTime() = runBlocking {
+        clock = 50_000L
+        val res = recorder.answer(
+            "no-such-attempt",
+            multipleChoice,
+            Answer.Choice(mapOf(1 to "B")),
+            AnswerChecker.check(multipleChoice, Answer.Choice(mapOf(1 to "B"))),
+        )
+        assertIs<OperationResult.Error<*, *>>(res)
+        assertEquals(0, tracker.today().data().secondsStudied)
+    }
+
+    @Test
+    fun appModuleProvidesANewTestRecorderPerInjection() {
+        val koin = startKoin {
+            allowOverride(true)
+            modules(sharedModule, module { single { database } })
+        }.koin
+        try {
+            val first = koin.get<TestRecorder>()
+            val second = koin.get<TestRecorder>()
+            assertNotSame(first, second)
+        } finally {
+            stopKoin()
+        }
     }
 }

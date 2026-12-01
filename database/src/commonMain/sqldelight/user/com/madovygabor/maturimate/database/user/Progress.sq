@@ -115,6 +115,27 @@ upsertUnitProgress:
 INSERT OR REPLACE INTO user_unit_progress (user_id, learning_unit_id, status, started_at, completed_at)
 VALUES (?, ?, ?, ?, ?);
 
+-- Opening a lesson or test marks it IN_PROGRESS only when no row exists yet: never downgrades COMPLETED.
+markUnitOpened:
+INSERT OR IGNORE INTO user_unit_progress (user_id, learning_unit_id, status, started_at, completed_at)
+VALUES (:userId, :learningUnitId, 'IN_PROGRESS', :startedAt, NULL);
+
+-- Passing a test marks the unit COMPLETED while keeping an earlier start and leaving an already-done unit untouched.
+markUnitCompleted {
+    INSERT OR IGNORE INTO user_unit_progress (user_id, learning_unit_id, status, started_at, completed_at)
+    VALUES (:userId, :learningUnitId, 'COMPLETED', :completedAt, :completedAt);
+
+    UPDATE user_unit_progress SET status = 'COMPLETED', completed_at = :completedAt, updated_at = CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER) WHERE user_id = :userId AND learning_unit_id = :learningUnitId AND status <> 'COMPLETED';
+}
+
+-- Finishing a lesson marks it COMPLETED (updating completed_at on re-read) while keeping an earlier start.
+completeLesson {
+    INSERT OR IGNORE INTO user_unit_progress (user_id, learning_unit_id, status, started_at, completed_at)
+    VALUES (:userId, :learningUnitId, 'IN_PROGRESS', :completedAt, NULL);
+
+    UPDATE user_unit_progress SET status = 'COMPLETED', completed_at = :completedAt, updated_at = CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER) WHERE user_id = :userId AND learning_unit_id = :learningUnitId;
+}
+
 selectTaskProgress:
 SELECT * FROM user_task_progress WHERE user_id = :userId AND task_id = :taskId;
 

@@ -157,7 +157,7 @@ val sharedModule = module {
     single { ProfileOverview(get(), get(), get(), get()) }
     single { ActivityHistory(get(), get()) }
     // What a test round leaves in the user database: the attempt, the answers, the progress
-    single { TestRecorder(get(), get()) }
+    factory { TestRecorder(get(), get()) }
     // The finished topics the student may practice freely, and their tasks
     single { PracticeCatalog(get(), get()) }
     // The weak and strong topics of the practice tab

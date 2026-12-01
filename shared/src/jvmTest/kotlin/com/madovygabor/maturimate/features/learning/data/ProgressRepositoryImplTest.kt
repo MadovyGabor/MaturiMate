@@ -246,4 +246,88 @@ class ProgressRepositoryImplTest {
         assertIs<OperationResult.Error<*, *>>(repository.saveStreak(Streak(5, 2, null)))
         Unit
     }
+
+    @Test
+    fun markUnitOpenedNeverDowngradesCompletedUnit() = runBlocking {
+        repository.saveUnitProgress(UnitProgress(51, UnitProgressStatus.COMPLETED, at(100), at(200))).data()
+        repository.markUnitOpened(51, at(900)).data()
+
+        val row = repository.unitProgressOf(51).data()!!
+        assertEquals(UnitProgressStatus.COMPLETED, row.status)
+        assertEquals(at(100), row.startedAt)
+        assertEquals(at(200), row.completedAt)
+    }
+
+    @Test
+    fun completeLessonPreservesStartTimeUpdatesCompletionAndSavesOnce() = runBlocking {
+        var saves = 0
+        val tracked = ProgressRepositoryImpl(database, LocalUserProvider(database), dbDispatcher, onProgressSaved = { saves++ })
+
+        tracked.markUnitOpened(50, at(100)).data()
+        assertEquals(0, saves)
+
+        tracked.completeLesson(50, at(500)).data()
+        assertEquals(1, saves)
+        val first = tracked.unitProgressOf(50).data()!!
+        assertEquals(UnitProgressStatus.COMPLETED, first.status)
+        assertEquals(at(100), first.startedAt)
+        assertEquals(at(500), first.completedAt)
+
+        // Reading the lesson to the end again records the newer completion time while keeping startedAt.
+        tracked.completeLesson(50, at(900)).data()
+        assertEquals(2, saves)
+        val second = tracked.unitProgressOf(50).data()!!
+        assertEquals(at(100), second.startedAt)
+        assertEquals(at(900), second.completedAt)
+    }
+
+    @Test
+    fun recordRoundAnswerRollsBackTaskProgressWhenAttemptAnswerFails() = runBlocking {
+        assertIs<OperationResult.Error<*, *>>(repository.recordRoundAnswer(answer("no-such-round", 100, correct = true)))
+        assertNull(repository.taskProgress(100).data())
+
+        val id = repository.startAttempt(AttemptType.UNIT_ROUND, null, 51, at(1_000)).data()
+        repository.recordRoundAnswer(answer(id, 100, correct = true, at = 2_000)).data()
+        assertEquals(1, repository.answersOfAttempt(id).data().size)
+        assertEquals(1, repository.taskProgress(100).data()!!.timesCorrect)
+    }
+
+    @Test
+    fun finishRoundCompletesUnitAtomicallyAndFiresOnProgressSavedOnce() = runBlocking {
+        var saves = 0
+        val tracked = ProgressRepositoryImpl(database, LocalUserProvider(database), dbDispatcher, onProgressSaved = { saves++ })
+        tracked.markUnitOpened(51, at(100)).data()
+        val id = tracked.startAttempt(AttemptType.UNIT_ROUND, null, 51, at(200)).data()
+
+        // Constraint violation (earnedPoints > maxPoints) leaves attempt IN_PROGRESS and unit not completed.
+        assertIs<OperationResult.Error<*, *>>(
+            tracked.finishRound(id, AttemptStatus.FINISHED, at(300), earnedPoints = 5, maxPoints = 2, completeUnitId = 51)
+        )
+        assertEquals(0, saves)
+        assertEquals(AttemptStatus.IN_PROGRESS, tracked.attemptsOfUnit(51).data().single().status)
+        assertEquals(UnitProgressStatus.IN_PROGRESS, tracked.unitProgressOf(51).data()!!.status)
+
+        // Valid finish commits both attempt and unit completion in one transaction and fires callback once.
+        tracked.finishRound(id, AttemptStatus.FINISHED, at(400), earnedPoints = 2, maxPoints = 2, completeUnitId = 51).data()
+        assertEquals(1, saves)
+        val unit = tracked.unitProgressOf(51).data()!!
+        assertEquals(UnitProgressStatus.COMPLETED, unit.status)
+        assertEquals(at(100), unit.startedAt)
+        assertEquals(at(400), unit.completedAt)
+
+        // Another finishRound on an already-COMPLETED unit preserves its original completedAt.
+        val id2 = tracked.startAttempt(AttemptType.UNIT_ROUND, null, 51, at(500)).data()
+        tracked.finishRound(id2, AttemptStatus.FINISHED, at(900), earnedPoints = 2, maxPoints = 2, completeUnitId = 51).data()
+        assertEquals(at(400), tracked.unitProgressOf(51).data()!!.completedAt)
+    }
+
+    @Test
+    fun startAttemptAbandonsOpenAttemptUsingStartedAtClock() = runBlocking {
+        val first = repository.startAttempt(AttemptType.UNIT_ROUND, null, 51, at(1_000)).data()
+        repository.startAttempt(AttemptType.UNIT_ROUND, null, 52, at(5_000)).data()
+
+        val abandoned = repository.attemptsOfUnit(51).data().single { it.id == first }
+        assertEquals(AttemptStatus.ABANDONED, abandoned.status)
+        assertEquals(at(5_000), abandoned.finishedAt)
+    }
 }

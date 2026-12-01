@@ -33,13 +33,13 @@ interface RoundSource {
     suspend fun start(random: Random): RoundStart
 
     /** Records the answer to one task. */
-    suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult)
+    suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): OperationResult<Unit, LearningError>
 
     /** The last task is answered (or, in practice, the student ended the round after some answers). */
-    suspend fun finish(attemptId: String, entries: List<RoundEntry>)
+    suspend fun finish(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError>
 
     /** The student left before the end; what was answered stays recorded. */
-    suspend fun abandon(attemptId: String, entries: List<RoundEntry>)
+    suspend fun abandon(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError>
 }
 
 /**
@@ -66,15 +66,15 @@ class UnitRoundSource(
         return RoundStart.Ready(unit.title, tasks, attemptId)
     }
 
-    override suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult) {
-        recorder.answer(attemptId, task, answer, result)
-    }
+    override suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): OperationResult<Unit, LearningError> =
+        when (val saved = recorder.answer(attemptId, task, answer, result)) {
+            is OperationResult.Success -> OperationResult.Success(Unit)
+            is OperationResult.Error -> OperationResult.Error(saved.error)
+        }
 
-    override suspend fun finish(attemptId: String, entries: List<RoundEntry>) {
+    override suspend fun finish(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> =
         recorder.finish(attemptId, unitId, entries)
-    }
 
-    override suspend fun abandon(attemptId: String, entries: List<RoundEntry>) {
+    override suspend fun abandon(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> =
         recorder.abandon(attemptId, entries)
-    }
 }

@@ -4,6 +4,7 @@ import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.features.learning.domain.Answer
 import com.madovygabor.maturimate.features.learning.domain.AnswerResult
 import com.madovygabor.maturimate.features.learning.domain.ContentRepository
+import com.madovygabor.maturimate.features.learning.domain.LearningError
 import com.madovygabor.maturimate.features.learning.domain.RoundEntry
 import com.madovygabor.maturimate.features.learning.domain.RoundKind
 import com.madovygabor.maturimate.features.learning.domain.RoundSource
@@ -79,15 +80,15 @@ class PracticeRoundSource(
     private inline fun <T> OperationResult<T, *>.dataOr(failed: () -> Nothing): T =
         (this as? OperationResult.Success)?.data ?: failed()
 
-    override suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult) {
-        recorder.answer(attemptId, task, answer, result)
-    }
+    override suspend fun answer(attemptId: String, task: Task, answer: Answer, result: AnswerResult): OperationResult<Unit, LearningError> =
+        when (val saved = recorder.answer(attemptId, task, answer, result)) {
+            is OperationResult.Success -> OperationResult.Success(Unit)
+            is OperationResult.Error -> OperationResult.Error(saved.error)
+        }
 
-    override suspend fun finish(attemptId: String, entries: List<RoundEntry>) {
+    override suspend fun finish(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> =
         recorder.finishPractice(attemptId, entries)
-    }
 
-    override suspend fun abandon(attemptId: String, entries: List<RoundEntry>) {
+    override suspend fun abandon(attemptId: String, entries: List<RoundEntry>): OperationResult<Unit, LearningError> =
         recorder.abandon(attemptId, entries)
-    }
 }

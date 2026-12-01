@@ -101,7 +101,8 @@ class RecentActivities(
             val id = attempt.learningUnitId ?: continue
             val unit = unit(id) ?: continue
             found += RecentActivity(
-                id, unit.title, topic(unit), ActivityKind.TEST, at = finished, passed = attempt.earnedPoints == attempt.maxPoints,
+                id, unit.title, topic(unit), ActivityKind.TEST, at = finished,
+                passed = (attempt.maxPoints ?: 0) > 0 && attempt.earnedPoints == attempt.maxPoints,
                 earnedPoints = attempt.earnedPoints, maxPoints = attempt.maxPoints,
             )
         }
