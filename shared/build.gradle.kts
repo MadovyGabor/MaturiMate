@@ -137,6 +137,7 @@ val testGroups: Map<String, List<String>> = mapOf(
         "com.madovygabor.maturimate.features.learning.presentation.Test*",
         "com.madovygabor.maturimate.features.learning.presentation.SubjectList*",
         "com.madovygabor.maturimate.features.learning.presentation.Topic*",
+        "com.madovygabor.maturimate.features.learning.presentation.LearningNavigationTest",
     ),
 )
 val otherGroup = "other"

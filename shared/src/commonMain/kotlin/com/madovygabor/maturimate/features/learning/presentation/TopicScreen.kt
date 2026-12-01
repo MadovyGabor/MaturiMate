@@ -1,24 +1,25 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppPathStep
@@ -47,9 +51,12 @@ import maturimate.shared.generated.resources.path_sign_up_step_title
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.common_back
 import maturimate.shared.generated.resources.learning_part_meta
+import maturimate.shared.generated.resources.learning_parts_hint
 import maturimate.shared.generated.resources.learning_parts_title
+import maturimate.shared.generated.resources.learning_path_empty
 import maturimate.shared.generated.resources.learning_steps_fraction
 import maturimate.shared.generated.resources.learning_topic_meta
+import maturimate.shared.generated.resources.learning_topics_empty
 import maturimate.shared.generated.resources.learning_step_done
 import maturimate.shared.generated.resources.learning_step_lesson_meta
 import maturimate.shared.generated.resources.learning_step_next
@@ -82,17 +89,24 @@ fun TopicScreen(
     TopicContent(
         state = state,
         subjectName = subject?.let { stringResource(it.label) },
-        onBack = onBack,
-        onTopicClick = onTopicClick,
+        onBack = {
+            viewModel.dismissNotice()
+            onBack()
+        },
+        onTopicClick = {
+            viewModel.dismissNotice()
+            onTopicClick(it)
+        },
         onStepClick = { step ->
             when {
                 step.state == StepState.TODO -> viewModel.onLockedStepClicked()
-                step.state == StepState.SIGN_UP -> onSignUp()
-                step.kind == StepKind.LESSON -> onLessonClick(step.unit.id)
-                else -> onTestClick(step.unit.id)
+                step.state == StepState.SIGN_UP -> { viewModel.dismissNotice(); onSignUp() }
+                step.kind == StepKind.LESSON -> { viewModel.dismissNotice(); onLessonClick(step.unit.id) }
+                else -> { viewModel.dismissNotice(); onTestClick(step.unit.id) }
             }
         },
         onRetry = viewModel::refresh,
+        isSubjectParts = target is TopicTarget.SubjectParts,
     )
 }
 
@@ -104,14 +118,22 @@ fun TopicContent(
     onTopicClick: (TopicSummary) -> Unit,
     onStepClick: (PathStep) -> Unit,
     onRetry: () -> Unit,
+    isSubjectParts: Boolean = false,
 ) {
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
     when (state) {
-        TopicUiState.Loading -> Unit
-        TopicUiState.Failed -> Column(Modifier.padding(spacing.space4)) {
-            BackRow(label = subjectName, onBack = onBack)
-            LoadError(onRetry)
+        TopicUiState.Loading -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = layout.contentMaxWidth).fillMaxWidth().padding(spacing.space4)) {
+                BackRow(label = subjectName, onBack = onBack)
+                DelayedSpinner(Modifier.fillMaxWidth().padding(vertical = spacing.space6))
+            }
+        }
+        TopicUiState.Failed -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = layout.contentMaxWidth).fillMaxWidth().padding(spacing.space4)) {
+                BackRow(label = subjectName, onBack = onBack)
+                LoadError(onRetry)
+            }
         }
         is TopicUiState.Ready -> when (val level = state.level) {
             is TopicLevel.Branch -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -128,14 +150,24 @@ fun TopicContent(
                             BackRow(label = level.parentTitle ?: subjectName, onBack = onBack)
                             Text(level.title ?: stringResource(Res.string.learning_parts_title), style = MaterialTheme.typography.headlineMedium)
                             Text(
-                                stringResource(Res.string.learning_topics_hint),
+                                stringResource(if (isSubjectParts) Res.string.learning_parts_hint else Res.string.learning_topics_hint),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    items(level.topics, key = { it.topic.id }) { summary ->
-                        TopicRow(summary, compact = columns == 1 && level.title != null, onClick = { onTopicClick(summary) })
+                    if (level.topics.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                stringResource(Res.string.learning_topics_empty),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        items(level.topics, key = { it.topic.id }) { summary ->
+                            TopicRow(summary, compact = columns == 1 && level.title != null, onClick = { onTopicClick(summary) })
+                        }
                     }
                 }
             }
@@ -158,9 +190,18 @@ fun TopicContent(
                             )
                         }
                     }
-                    items(level.steps, key = { it.unit.id }) { step ->
-                        val index = level.steps.indexOf(step)
-                        Step(step, isFirst = index == 0, isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
+                    if (level.steps.isEmpty()) {
+                        item {
+                            Text(
+                                stringResource(Res.string.learning_path_empty),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        itemsIndexed(level.steps, key = { _, step -> step.unit.id }) { index, step ->
+                            Step(step, isFirst = index == 0, isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
+                        }
                     }
                 }
             }
@@ -174,9 +215,10 @@ private fun Step(step: PathStep, isFirst: Boolean, isLast: Boolean, onClick: () 
     val meta = when {
         // the step stays the one that comes, the card says what to do first
         step.state == StepState.SIGN_UP -> stringResource(Res.string.path_sign_up_step_text)
-        unit is LearningUnit.Summary -> stringResource(Res.string.learning_step_lesson_meta, unit.estimatedMinutes)
-        unit is LearningUnit.Practice -> stringResource(Res.string.learning_step_tasks_meta, unit.roundSize)
-        else -> ""
+        else -> when (unit) {
+            is LearningUnit.Summary -> stringResource(Res.string.learning_step_lesson_meta, unit.estimatedMinutes)
+            is LearningUnit.Practice -> stringResource(Res.string.learning_step_tasks_meta, unit.roundSize)
+        }
     }
     AppPathStep(
         style = when (step.kind) {
@@ -223,10 +265,19 @@ private fun TopicRow(summary: TopicSummary, compact: Boolean, onClick: () -> Uni
 
 @Composable
 private fun BackRow(label: String?, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(Res.string.common_back))
-        }
+    val layout = MaterialTheme.layout
+    val spacing = MaterialTheme.spacing
+    Row(
+        modifier = Modifier
+            .heightIn(min = layout.touchTarget)
+            .focusRing(MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onBack)
+            .padding(horizontal = spacing.space2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.space2),
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(Res.string.common_back))
         if (label != null) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

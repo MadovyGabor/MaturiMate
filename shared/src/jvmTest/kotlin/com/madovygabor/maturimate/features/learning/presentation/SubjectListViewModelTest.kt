@@ -7,11 +7,14 @@ import com.madovygabor.maturimate.features.learning.domain.ProgressRepository
 import com.madovygabor.maturimate.features.learning.domain.model.StepCount
 import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
+import com.madovygabor.maturimate.features.userProfile.domain.UserProfile
+import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
 import com.madovygabor.maturimate.testutil.awaitCondition
 import com.madovygabor.maturimate.testutil.awaitFirst
 import com.madovygabor.maturimate.testutil.flushMain
 import com.madovygabor.maturimate.testutil.runOnMain
 import com.madovygabor.maturimate.testutil.unsupported
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -66,5 +69,35 @@ class SubjectListViewModelTest : LearningViewModelTestBase() {
         awaitCondition { failedReadRan }
         flushMain()
         assertIs<SubjectListUiState.Ready>(viewModel.state.value)
+    }
+
+    @Test
+    fun contentEpochRefreshesSubjectsAutomatically() = runOnMain {
+        val epoch = MutableStateFlow(0L)
+        var refreshes = 0
+        val base = profileOf(CatalogSubject.HUNGARIAN)
+        val counted = object : UserProfileRepository by base {
+            override suspend fun currentProfile(): UserProfile? {
+                refreshes++
+                return base.currentProfile()
+            }
+        }
+        val viewModel = SubjectListViewModel(counted, course(), epoch)
+        assertIs<SubjectListUiState.Ready>(viewModel.loaded())
+        assertEquals(1, refreshes)
+
+        epoch.value = 1L
+        awaitCondition { refreshes >= 2 }
+        flushMain()
+        assertIs<SubjectListUiState.Ready>(viewModel.state.value)
+    }
+
+    @Test
+    fun profileReadFailureEmitsFailedInsteadOfEmptyList() = runOnMain {
+        val failing = object : UserProfileRepository by unsupported<UserProfileRepository>() {
+            override suspend fun currentProfile(): UserProfile? = throw IllegalStateException("db down")
+        }
+        val state = SubjectListViewModel(failing, course()).loaded()
+        assertIs<SubjectListUiState.Failed>(state)
     }
 }

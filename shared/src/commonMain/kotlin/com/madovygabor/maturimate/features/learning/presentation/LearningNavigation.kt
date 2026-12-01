@@ -2,7 +2,10 @@ package com.madovygabor.maturimate.features.learning.presentation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -11,6 +14,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.madovygabor.maturimate.core.presentation.navigation.Route
+import com.madovygabor.maturimate.core.presentation.navigation.rememberNavTransitions
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -20,6 +24,27 @@ import kotlinx.serialization.modules.polymorphic
  * step, so the back stack is built as if the student had walked there.
  */
 data class LearningDeepLink(val subjectId: Long, val topicIds: List<Long>)
+
+internal fun deepLinkRoutes(deepLink: LearningDeepLink?): Array<NavKey> =
+    if (deepLink == null) {
+        arrayOf(Route.Main.Subject.Selection)
+    } else {
+        buildList<NavKey> {
+            add(Route.Main.Subject.Selection)
+            add(Route.Main.Subject.Parts(deepLink.subjectId))
+            deepLink.topicIds.forEach { add(Route.Main.Subject.Topic(it)) }
+        }.toTypedArray()
+    }
+
+private val learningSavedState = SavedStateConfiguration {
+    serializersModule = SerializersModule {
+        polymorphic(NavKey::class) {
+            subclass(Route.Main.Subject.Selection::class, Route.Main.Subject.Selection.serializer())
+            subclass(Route.Main.Subject.Parts::class, Route.Main.Subject.Parts.serializer())
+            subclass(Route.Main.Subject.Topic::class, Route.Main.Subject.Topic.serializer())
+        }
+    }
+}
 
 /**
  * The navigation of the subjects tab: the subjects, the parts of a subject, and then the topics level by
@@ -33,35 +58,33 @@ fun LearningNavigation(
     deepLink: LearningDeepLink? = null,
     onDeepLinkHandled: () -> Unit = {},
 ) {
-    val backStack = rememberNavBackStack(
-        configuration = SavedStateConfiguration {
-            serializersModule = SerializersModule {
-                polymorphic(NavKey::class) {
-                    subclass(Route.Main.Subject.Selection::class, Route.Main.Subject.Selection.serializer())
-                    subclass(Route.Main.Subject.Parts::class, Route.Main.Subject.Parts.serializer())
-                    subclass(Route.Main.Subject.Topic::class, Route.Main.Subject.Topic.serializer())
-                }
-            }
-        },
-        Route.Main.Subject.Selection,
-    )
-    // the subject the user opened: its name is the label above the parts and topics
-    val opened = remember { arrayOfNulls<CatalogSubject>(1) }
+    // Seed initial back stack synchronously so opening via a deep link never flashes SubjectListScreen for one frame.
+    val backStack = rememberNavBackStack(learningSavedState, *deepLinkRoutes(deepLink))
+    // Saveable id of the opened subject so tab switches and process recreation preserve the top label.
+    var openedSubjectId by rememberSaveable { mutableStateOf(deepLink?.subjectId) }
 
-    // opened from the home screen: replace the stack with the way to the step, and open nothing
+    fun pop() {
+        if (backStack.size > 1) backStack.removeLastOrNull()
+    }
+
     LaunchedEffect(deepLink) {
         if (deepLink == null) return@LaunchedEffect
-        opened[0] = CatalogSubject.byId(deepLink.subjectId)
-        backStack.clear()
-        backStack.add(Route.Main.Subject.Selection)
-        backStack.add(Route.Main.Subject.Parts(deepLink.subjectId))
-        deepLink.topicIds.forEach { backStack.add(Route.Main.Subject.Topic(it)) }
+        openedSubjectId = deepLink.subjectId
+        val target = deepLinkRoutes(deepLink).toList()
+        if (backStack.toList() != target) {
+            backStack.clear()
+            backStack.addAll(target)
+        }
         onDeepLinkHandled()
     }
 
+    val transitions = rememberNavTransitions()
     NavDisplay(
         backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
+        onBack = ::pop,
+        transitionSpec = transitions.forward(),
+        popTransitionSpec = transitions.back(),
+        predictivePopTransitionSpec = transitions.predictiveBack(),
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
@@ -69,15 +92,15 @@ fun LearningNavigation(
         entryProvider = entryProvider {
             entry<Route.Main.Subject.Selection> {
                 SubjectListScreen(onSubjectClick = { subject ->
-                    opened[0] = subject
+                    openedSubjectId = subject.id
                     backStack.add(Route.Main.Subject.Parts(subject.id))
                 })
             }
             entry<Route.Main.Subject.Parts> { route ->
                 TopicScreen(
                     target = TopicTarget.SubjectParts(route.subjectId),
-                    subject = opened[0] ?: CatalogSubject.byId(route.subjectId),
-                    onBack = { backStack.removeLastOrNull() },
+                    subject = openedSubjectId?.let(CatalogSubject::byId) ?: CatalogSubject.byId(route.subjectId),
+                    onBack = ::pop,
                     onTopicClick = { backStack.add(Route.Main.Subject.Topic(it.topic.id)) },
                     onLessonClick = onOpenLesson,
                     onTestClick = onOpenTest,
@@ -87,8 +110,8 @@ fun LearningNavigation(
             entry<Route.Main.Subject.Topic> { route ->
                 TopicScreen(
                     target = TopicTarget.Topic(route.topicId),
-                    subject = opened[0],
-                    onBack = { backStack.removeLastOrNull() },
+                    subject = openedSubjectId?.let(CatalogSubject::byId),
+                    onBack = ::pop,
                     onTopicClick = { backStack.add(Route.Main.Subject.Topic(it.topic.id)) },
                     onLessonClick = onOpenLesson,
                     onTestClick = onOpenTest,

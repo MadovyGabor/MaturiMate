@@ -1,9 +1,9 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,14 +13,19 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
@@ -81,7 +86,9 @@ fun SubjectListContent(
                 }
             }
             when (state) {
-                SubjectListUiState.Loading -> Unit
+                SubjectListUiState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) {
+                    DelayedSpinner(Modifier.fillMaxWidth().padding(vertical = spacing.space6))
+                }
                 SubjectListUiState.Failed -> item(span = { GridItemSpan(maxLineSpan) }) { LoadError(onRetry) }
                 is SubjectListUiState.Ready -> {
                     if (state.cards.isEmpty()) {
@@ -120,5 +127,18 @@ internal fun LoadError(onRetry: () -> Unit) {
     ) {
         Text(stringResource(Res.string.learning_load_error), style = MaterialTheme.typography.bodyLarge)
         AppButton(stringResource(Res.string.learning_retry), onRetry, variant = AppButtonVariant.OUTLINED)
+    }
+}
+
+/** Shows a subtle progress spinner only when loading takes longer than an instant local read. */
+@Composable
+internal fun DelayedSpinner(modifier: Modifier = Modifier) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(150)
+        visible = true
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (visible) CircularProgressIndicator()
     }
 }

@@ -18,8 +18,11 @@ import com.madovygabor.maturimate.features.learning.domain.model.TopicLevel
 import com.madovygabor.maturimate.features.learning.domain.model.TopicSummary
 import kotlinx.coroutines.runBlocking
 import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.learning_parts_hint
+import maturimate.shared.generated.resources.learning_path_empty
 import maturimate.shared.generated.resources.learning_step_done
 import maturimate.shared.generated.resources.learning_step_next
+import maturimate.shared.generated.resources.learning_topics_empty
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import kotlin.test.AfterTest
@@ -100,5 +103,52 @@ class TopicScreenTest {
         onNodeWithText("1 / 3").assertIsDisplayed()
         onNodeWithText("Szóképek").performClick()
         assertEquals(11L, opened)
+    }
+
+    @Test
+    fun backRowLabelIsClickableAndSubjectPartsUsesDedicatedHint() = runDesktopComposeUiTest {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        var backed = 0
+        val emptyParts = TopicLevel.Branch(title = null, parentTitle = null, topics = emptyList(), finalTest = null)
+        setContent {
+            AppTheme {
+                TopicContent(
+                    state = TopicUiState.Ready(emptyParts),
+                    subjectName = "Magyar",
+                    onBack = { backed++ },
+                    onTopicClick = {},
+                    onStepClick = {},
+                    onRetry = {},
+                    isSubjectParts = true,
+                )
+            }
+        }
+
+        runBlocking {
+            onNodeWithText(getString(Res.string.learning_parts_hint)).assertIsDisplayed()
+            onNodeWithText(getString(Res.string.learning_topics_empty)).assertIsDisplayed()
+        }
+        onNodeWithText("Magyar").performClick()
+        assertEquals(1, backed)
+    }
+
+    @Test
+    fun emptyPathShowsDedicatedEmptyMessage() = runDesktopComposeUiTest {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val emptyPath = TopicLevel.Path(title = "Üres", parentTitle = "Nyelvtan", steps = emptyList())
+        setContent {
+            AppTheme {
+                TopicContent(
+                    state = TopicUiState.Ready(emptyPath),
+                    subjectName = "Magyar",
+                    onBack = {},
+                    onTopicClick = {},
+                    onStepClick = {},
+                    onRetry = {},
+                )
+            }
+        }
+
+        runBlocking { onNodeWithText(getString(Res.string.learning_path_empty)).assertIsDisplayed() }
     }
 }

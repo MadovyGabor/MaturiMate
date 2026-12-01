@@ -87,6 +87,7 @@ import com.madovygabor.maturimate.features.sync.domain.SyncTriggers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
@@ -259,8 +260,14 @@ val sharedModule = module {
     }
     viewModel { ProfileOverviewViewModel(get(), getOrNull<SyncEngine>()) }
     viewModel { HistoryViewModel(get()) }
-    viewModel { SubjectListViewModel(get(), get()) }
-    viewModel { (target: TopicTarget) -> TopicViewModel(get(), target, get()) }
+    viewModel {
+        val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }
+        SubjectListViewModel(get(), get(), contentEpoch)
+    }
+    viewModel { (target: TopicTarget) ->
+        val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }
+        TopicViewModel(get(), target, get(), contentEpoch)
+    }
     viewModel { HomeViewModel(get(), getOrNull(), getOrNull()) }
     viewModel { (unitId: Long) -> LessonViewModel(unitId, get(), get(), get(), get()) }
     viewModel { (unitId: Long) -> TestSessionViewModel(unitId, get(), get()) }
