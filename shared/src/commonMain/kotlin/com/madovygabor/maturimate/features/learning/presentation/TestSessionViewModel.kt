@@ -75,6 +75,7 @@ sealed interface TestUiState {
         val hintShown: Boolean = false,
         val result: AnswerResult? = null,
         val entries: List<RoundEntry> = emptyList(),
+        val confirmExit: Boolean = false,
     ) : TestUiState {
         val task: Task get() = tasks[index]
         val isLast: Boolean get() = index == tasks.lastIndex
@@ -282,8 +283,26 @@ class TestSessionViewModel(
         return true
     }
 
-    /** Closes the screen once, awaiting any in-flight save before invoking [onClosed]. */
+    /** Closes the screen once, asking first when leaving a test round with answers. */
     fun closeScreen(onClosed: () -> Unit) {
+        val state = _state.value as? TestUiState.Ready
+        if (state != null && source.kind != RoundKind.PRACTICE && state.entries.isNotEmpty() && !state.confirmExit) {
+            update { it.copy(confirmExit = true) }
+            return
+        }
+        finishClose(onClosed)
+    }
+
+    /** Confirms leaving a test round in the middle and closes the screen. */
+    fun confirmExit(onClosed: () -> Unit) {
+        update { it.copy(confirmExit = false) }
+        finishClose(onClosed)
+    }
+
+    /** Dismisses the mid-test exit confirmation dialog. */
+    fun dismissExit() = update { it.copy(confirmExit = false) }
+
+    private fun finishClose(onClosed: () -> Unit) {
         if (!close()) return
         val pending = saving
         if (pending == null || pending.isCompleted) {

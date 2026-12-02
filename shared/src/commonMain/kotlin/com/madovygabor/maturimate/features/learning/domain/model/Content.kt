@@ -132,6 +132,7 @@ data class Task(
     val maxPoints: Int,
     val answerWordLimit: Int?,
     val isActive: Boolean,
+    val isStrict: Boolean = false,
     val options: List<TaskOption>,
     val key: List<KeySlot>,
     val acceptedAnswers: List<AcceptedAnswer>,

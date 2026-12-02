@@ -128,7 +128,7 @@ class LearningCourse(
         val course = index()
         if (course.subjects.none { it.id == subjectId }) throw ReadFailure(LearningError.NOT_FOUND)
         val parts = course.rootsOf(subjectId)
-        TopicLevel.Branch(title = null, parentTitle = null, topics = parts.map { summary(course, it, done) }, finalTest = null)
+        TopicLevel.Branch(title = null, parentTitle = null, topics = parts.map { summary(course, it, done) })
     }
 
     /** A topic: its topics when it has some, otherwise its path. */
@@ -143,17 +143,7 @@ class LearningCourse(
         if (children.isEmpty()) {
             TopicLevel.Path(topic.title, parentTitle, steps(units, done, current(done)))
         } else {
-            val below = children.fold(StepCount.ZERO) { sum, child -> sum + count(course, child, done) }
-            val final = units.filterIsInstance<LearningUnit.Practice>().firstOrNull { it.kind == PracticeKind.FINAL }
-            val finalStep = final?.let {
-                val state = when {
-                    it.id in done -> StepState.DONE
-                    below.total > 0 && below.done == below.total -> current(done)
-                    else -> StepState.TODO
-                }
-                PathStep(it, StepKind.FINAL_TEST, state)
-            }
-            TopicLevel.Branch(topic.title, parentTitle, children.map { summary(course, it, done) }, finalStep)
+            TopicLevel.Branch(topic.title, parentTitle, children.map { summary(course, it, done) })
         }
     }
 

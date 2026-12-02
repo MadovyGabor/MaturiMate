@@ -93,6 +93,7 @@ class ContentInstaller(
     fun availableSubject(subjectId: Long): SubjectContent? {
         val waiting = storage.readPartManifest(packName(subjectId))
             ?.let { runCatching { ContentManifest.fromJson(it) }.getOrNull() }
+            ?.takeIf { it.schemaVersion == schemaVersion }
             ?.let { SubjectContent(it.kind, it.contentVersion) }
         return listOfNotNull(installedSubject(subjectId), waiting)
             .maxWithOrNull(compareBy({ it.kind == ContentManifest.KIND_FULL }, { it.contentVersion }))
@@ -106,8 +107,9 @@ class ContentInstaller(
     }
 
     private fun currentBundledVersion(): Long? =
-        storage.readPartManifest(BUNDLED)?.let { runCatching { ContentManifest.fromJson(it) }.getOrNull() }?.contentVersion
-            ?: installedManifest()?.contentVersion
+        storage.readPartManifest(BUNDLED)?.let { runCatching { ContentManifest.fromJson(it) }.getOrNull() }
+            ?.takeIf { it.schemaVersion == schemaVersion }?.contentVersion
+            ?: installedManifest()?.takeIf { it.schemaVersion == schemaVersion }?.contentVersion
 
     /** Installs the bundled file when it is newer than the one installed before. */
     fun installIfNewer(database: ByteArray, manifestJson: String): ContentInstallResult {
@@ -213,7 +215,13 @@ class ContentInstaller(
      */
     fun rebuild() {
         adoptLegacy()
-        val names = storage.partNames().sortedWith(compareBy({ it == BUNDLED }, { it }))
+        val names = storage.partNames()
+            .filter { name ->
+                val manifest = storage.readPartManifest(name)?.let { runCatching { ContentManifest.fromJson(it) }.getOrNull() }
+                manifest?.schemaVersion == schemaVersion
+            }
+            .sortedWith(compareBy({ it == BUNDLED }, { it }))
+        check(names.isNotEmpty()) { "no content parts for schema version $schemaVersion" }
         val covered = mutableSetOf<Long>()
         val mergeParts = mutableListOf<MergePart>()
         val parts = names.map { name ->

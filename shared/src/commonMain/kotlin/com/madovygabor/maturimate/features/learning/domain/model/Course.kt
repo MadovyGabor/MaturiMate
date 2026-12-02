@@ -87,12 +87,11 @@ sealed interface TopicLevel {
     /** The title of the level above, for the header; null when that is the subject. */
     val parentTitle: String?
 
-    /** The topics below, and the final test of the topic after them when it has one. */
+    /** The topics below. */
     data class Branch(
         override val title: String?,
         override val parentTitle: String?,
         val topics: List<TopicSummary>,
-        val finalTest: PathStep?,
     ) : TopicLevel
 
     /** The steps of a topic in order: lessons and tests. */

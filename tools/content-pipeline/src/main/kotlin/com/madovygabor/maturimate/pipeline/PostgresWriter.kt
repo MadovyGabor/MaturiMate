@@ -134,7 +134,7 @@ class PostgresWriter(private val connection: Connection) {
     private fun bufferTask(task: LoadedTask, formatId: Long, tagIds: Map<String, Long>, t: Tables) {
         val e = task.entry
         t.task.add(e.taskId, task.topicId, formatId, e.questionText, e.explanation, e.maxPoints,
-            e.answerWordLimit, e.isActive)
+            e.answerWordLimit, e.isActive, e.isStrict)
 
         // child ids are derived from the task id and the position in the file
         val optionIds = mutableMapOf<Pair<String, String>, Long>()
@@ -319,7 +319,7 @@ class PostgresWriter(private val connection: Connection) {
         val learningUnit = BufferedTable("learning_unit", "learning_unit_id", "learning_unit_id", "topic_id", "unit_type",
             "title", "practice_kind", "estimated_minutes", "round_size", "xp_reward", "sort_order", "is_published")
         val task = BufferedTable("task", "task_id", "task_id", "topic_id", "task_format_id", "question_text", "explanation",
-            "max_points", "answer_word_limit", "is_active")
+            "max_points", "answer_word_limit", "is_active", "is_strict")
         val taskOption = BufferedTable("task_option", null, "option_id", "task_id", "option_role", "option_label", "option_text", "why")
         val taskKey = BufferedTable("task_key", null, "task_id", "answer_slot", "prompt_option_id", "option_id")
         val acceptedAnswer = BufferedTable("task_accepted_answer", null, "accepted_answer_id", "task_id", "answer_slot",

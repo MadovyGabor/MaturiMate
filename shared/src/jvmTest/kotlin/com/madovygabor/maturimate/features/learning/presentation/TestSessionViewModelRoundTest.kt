@@ -1,6 +1,7 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
 import com.madovygabor.maturimate.testutil.runOnMain
+import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,5 +43,45 @@ class TestSessionViewModelRoundTest : TestSessionViewModelTestBase() {
     fun aLessonOrAnUnknownUnitIsNotATest() = runOnMain {
         assertIs<TestUiState.Failed>(session(52).ready())
         assertIs<TestUiState.Failed>(session(999).ready())
+    }
+
+    @Test
+    fun closingMidTestAsksConfirmationAfterFirstAnswer() = runOnMain {
+        val noAnswerVm = session(50)
+        noAnswerVm.ready()
+        var closed = 0
+        val noAnswerDone = CompletableDeferred<Unit>()
+        noAnswerVm.closeScreen {
+            closed++
+            noAnswerDone.complete(Unit)
+        }
+        noAnswerDone.await()
+        assertEquals(1, closed)
+
+        val answeredVm = session(50)
+        val first = answeredVm.ready() as TestUiState.Ready
+        if (first.task.format.answerMode == com.madovygabor.maturimate.features.learning.domain.model.AnswerMode.CHOICE) {
+            answeredVm.select("A")
+        } else {
+            answeredVm.type("x")
+        }
+        answeredVm.check()
+        var confirmedClosed = 0
+        answeredVm.closeScreen { confirmedClosed++ }
+        assertEquals(0, confirmedClosed)
+        assertTrue((answeredVm.state.value as TestUiState.Ready).confirmExit)
+
+        answeredVm.dismissExit()
+        assertFalse((answeredVm.state.value as TestUiState.Ready).confirmExit)
+
+        answeredVm.closeScreen { confirmedClosed++ }
+        assertTrue((answeredVm.state.value as TestUiState.Ready).confirmExit)
+        val closedDone = CompletableDeferred<Unit>()
+        answeredVm.confirmExit {
+            confirmedClosed++
+            closedDone.complete(Unit)
+        }
+        closedDone.await()
+        assertEquals(1, confirmedClosed)
     }
 }

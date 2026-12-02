@@ -44,8 +44,8 @@ class RecentActivitiesTest {
         topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true))
         topicQueries.insert(Topic(20, 4, null, "Algebra", null, 1, true))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
-        taskQueries.insert(Task(100, 11, 1, "Kérdés", null, 1, null, true, 0))
-        taskQueries.insert(Task(200, 20, 1, "Kérdés", null, 1, null, true, 0))
+        taskQueries.insert(Task(100, 11, 1, "Kérdés", null, 1, null, true, false, 0))
+        taskQueries.insert(Task(200, 20, 1, "Kérdés", null, 1, null, true, false, 0))
     }
     private val userDatabase = UserDatabase(
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }

@@ -37,7 +37,7 @@ class DatabaseSchemaTest {
         topicQueries.insert(Topic(10, 1, null, "Stilisztika", null, 1, true))
         topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "Multiple choice", "CHOICE", null))
-        taskQueries.insert(Task(100, 11, 1, "Melyik szókép?", null, 1, null, true, 0))
+        taskQueries.insert(Task(100, 11, 1, "Melyik szókép?", null, 1, null, true, false, 0))
         taskQueries.insertOption(Task_option(1000, 100, "ANSWER", "A", "metafora", null))
         taskQueries.insertOption(Task_option(1001, 100, "ANSWER", "B", "hasonlat", null))
         taskQueries.insertKey(Task_key(100, 1, null, 1000))
@@ -97,7 +97,7 @@ class DatabaseSchemaTest {
         val db = contentDatabase()
         // key points to an option of another task
         db.insertSampleUnit()
-        db.taskQueries.insert(Task(101, 11, 1, "Másik", null, 1, null, true, 0))
+        db.taskQueries.insert(Task(101, 11, 1, "Másik", null, 1, null, true, false, 0))
         assertFailsWith<Exception> { db.taskQueries.insertKey(Task_key(101, 1, null, 1000)) }
     }
 

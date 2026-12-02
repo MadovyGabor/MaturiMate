@@ -70,6 +70,7 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppAnswerOption
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButtonVariant
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppChoiceChip
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppDialog
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppFeedbackSheet
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppGapField
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppGapSlot
@@ -108,6 +109,10 @@ import maturimate.shared.generated.resources.test_check
 import maturimate.shared.generated.resources.test_correct
 import maturimate.shared.generated.resources.test_correct_value
 import maturimate.shared.generated.resources.test_empty
+import maturimate.shared.generated.resources.test_exit_confirm
+import maturimate.shared.generated.resources.test_exit_message
+import maturimate.shared.generated.resources.test_exit_stay
+import maturimate.shared.generated.resources.test_exit_title
 import maturimate.shared.generated.resources.test_finish
 import maturimate.shared.generated.resources.test_gap_choice_hint
 import maturimate.shared.generated.resources.test_gap_description
@@ -144,6 +149,8 @@ class TestActions(
     val onTypeIn: (Int, String) -> Unit = { _, _ -> },
     /** Starts a new round after the result. */
     val onAgain: () -> Unit = {},
+    val onConfirmExit: () -> Unit = {},
+    val onDismissExit: () -> Unit = {},
 )
 
 /** A test: its tasks one after the other, with feedback after each (docs/learning/prototype.html). */
@@ -191,6 +198,8 @@ fun RoundScreen(
             onClear = viewModel::clear,
             onActivate = viewModel::activate,
             onTypeIn = viewModel::typeIn,
+            onConfirmExit = { viewModel.confirmExit(close) },
+            onDismissExit = viewModel::dismissExit,
         ),
     )
 }
@@ -280,6 +289,17 @@ fun TestContent(
             }
             is TestUiState.Result -> ResultContent(state, actions, titleOverride)
             is TestUiState.Ready -> {
+                if (state.confirmExit) {
+                    AppDialog(
+                        title = stringResource(Res.string.test_exit_title),
+                        text = stringResource(Res.string.test_exit_message),
+                        confirmText = stringResource(Res.string.test_exit_confirm),
+                        onConfirm = actions.onConfirmExit,
+                        dismissText = stringResource(Res.string.test_exit_stay),
+                        onDismiss = actions.onDismissExit,
+                        destructive = true,
+                    )
+                }
                 val screenFocus = remember { FocusRequester() }
                 var hasFocus by remember { mutableStateOf(false) }
                 LaunchedEffect(state.index, state.checked) {

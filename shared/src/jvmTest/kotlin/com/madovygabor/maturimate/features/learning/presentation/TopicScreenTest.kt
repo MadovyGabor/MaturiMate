@@ -81,13 +81,12 @@ class TopicScreenTest {
     }
 
     @Test
-    fun branchListsTheTopicsWithoutTheFinalTest() = runDesktopComposeUiTest {
+    fun branchListsTheTopics() = runDesktopComposeUiTest {
         Locale.setDefault(Locale.forLanguageTag("hu"))
         val branch = TopicLevel.Branch(
             title = "Nyelvtan",
             parentTitle = null,
             topics = listOf(TopicSummary(Topic(11, null, 10, "Szóképek", "Hasonlat és metafora", 1), lessons = 2, steps = StepCount(1, 3))),
-            finalTest = PathStep(test(9, "Összefoglaló", PracticeKind.FINAL), StepKind.FINAL_TEST, StepState.TODO),
         )
         var opened: Long? = null
         setContent {
@@ -96,7 +95,6 @@ class TopicScreenTest {
             }
         }
 
-        onNodeWithText("Összefoglaló").assertDoesNotExist()
         // the card tells what the topic is about, what is in it and how far the student has got
         onNodeWithText("Hasonlat és metafora").assertIsDisplayed()
         onNodeWithText("2 lecke · 1 teszt").assertIsDisplayed()
@@ -109,7 +107,7 @@ class TopicScreenTest {
     fun backRowLabelIsClickableAndSubjectPartsUsesDedicatedHint() = runDesktopComposeUiTest {
         Locale.setDefault(Locale.forLanguageTag("hu"))
         var backed = 0
-        val emptyParts = TopicLevel.Branch(title = null, parentTitle = null, topics = emptyList(), finalTest = null)
+        val emptyParts = TopicLevel.Branch(title = null, parentTitle = null, topics = emptyList())
         setContent {
             AppTheme {
                 TopicContent(

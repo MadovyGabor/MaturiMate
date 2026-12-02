@@ -79,7 +79,7 @@ class PracticeRoundViewModelTest {
     }
 
     private fun ContentDatabase.task(id: Long, topic: Long) {
-        taskQueries.insert(Task(id, topic, 1, "Kérdés $id", null, 1, null, true, 0))
+        taskQueries.insert(Task(id, topic, 1, "Kérdés $id", null, 1, null, true, false, 0))
         taskQueries.insertOption(Task_option(id * 10 + 1, id, "ANSWER", "A", "jó", null))
         taskQueries.insertOption(Task_option(id * 10 + 2, id, "ANSWER", "B", "rossz", null))
         taskQueries.insertKey(Task_key(id, 1, null, id * 10 + 1))

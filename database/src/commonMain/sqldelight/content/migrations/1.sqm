@@ -1,0 +1,2 @@
+-- ContentDatabase v1 -> v2: per-task accent strictness flag (W9 / F1).
+ALTER TABLE task ADD COLUMN is_strict INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0 CHECK (is_strict IN (0, 1));

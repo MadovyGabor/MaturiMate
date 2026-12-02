@@ -73,7 +73,7 @@ class PracticePickerViewModelTest {
     private fun ContentDatabase.practice(id: Long, topic: Long, vararg tasks: Long) {
         learningUnitQueries.insert(Learning_unit(id, topic, "PRACTICE", "Teszt $id", "MINI", 2, 3, 10, id, true, 0))
         tasks.forEachIndexed { index, task ->
-            if (taskQueries.selectById(task).executeAsOneOrNull() == null) taskQueries.insert(Task(task, topic, 1, "Kérdés", null, 1, null, true, 0))
+            if (taskQueries.selectById(task).executeAsOneOrNull() == null) taskQueries.insert(Task(task, topic, 1, "Kérdés", null, 1, null, true, false, 0))
             learningUnitQueries.insertUnitTask(Unit_task(id, task, index + 1L, true))
         }
     }
@@ -245,7 +245,7 @@ class PracticePickerViewModelTest {
 
         // a new task in "Szóképek": the count after the refresh shows that the refresh ran with the choice kept
         withContext(dbDispatcher) {
-            database.taskQueries.insert(Task(103, 11, 1, "Kérdés", null, 1, null, true, 0))
+            database.taskQueries.insert(Task(103, 11, 1, "Kérdés", null, 1, null, true, false, 0))
             database.learningUnitQueries.insertUnitTask(Unit_task(52, 103, 3, true))
         }
         viewModel.refresh()

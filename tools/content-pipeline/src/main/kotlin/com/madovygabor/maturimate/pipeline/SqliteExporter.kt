@@ -151,7 +151,7 @@ class SqliteExporter {
         val q = db.taskQueries
         q.insert(
             Task(t.taskId, task.topicId, formatId, t.questionText, t.explanation, t.maxPoints.toLong(),
-                t.answerWordLimit?.toLong(), t.isActive, createdAt)
+                t.answerWordLimit?.toLong(), t.isActive, t.isStrict, createdAt)
         )
 
         val optionIds = mutableMapOf<Pair<String, String>, Long>()

@@ -45,7 +45,7 @@ class TopicScoresTest {
             val tasks = if (topic == 20L) 0L..2L else if (topic == 11L) 0L..5L else 0L..4L
             tasks.forEach { n ->
                 val id = topic * 10 + n
-                taskQueries.insert(Task(id, topic, 1, "Kérdés", null, 1, null, id != 114L, 0))
+                taskQueries.insert(Task(id, topic, 1, "Kérdés", null, 1, null, id != 114L, false, 0))
                 learningUnitQueries.insertUnitTask(Unit_task(topic * 10, id, n + 1, true))
             }
         }

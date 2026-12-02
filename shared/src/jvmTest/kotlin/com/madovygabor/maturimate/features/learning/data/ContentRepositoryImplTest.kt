@@ -44,15 +44,15 @@ class ContentRepositoryImplTest {
         taskFormatQueries.insert(Task_format(2, "GAP_FILL", "Gap fill", "TEXT", null))
         taskFormatQueries.insert(Task_format(3, "TRUE_FALSE", "True or false", "CHOICE", null))
         // true comes first in the file, though "H" sorts before "I"
-        taskQueries.insert(Task(102, 11, 3, "Igaz?", null, 1, null, true, 0))
+        taskQueries.insert(Task(102, 11, 3, "Igaz?", null, 1, null, true, false, 0))
         taskQueries.insertOption(Task_option(10201, 102, "ANSWER", "I", "igaz", null))
         taskQueries.insertOption(Task_option(10202, 102, "ANSWER", "H", "hamis", null))
         taskQueries.insertKey(Task_key(102, 1, null, 10201))
-        taskQueries.insert(Task(100, 11, 1, "Párosítsd!", null, 2, null, true, 0))
+        taskQueries.insert(Task(100, 11, 1, "Párosítsd!", null, 2, null, true, false, 0))
         taskQueries.insertOption(Task_option(10001, 100, "PROMPT", "1", "Olyan, mint a tűz.", null))
         taskQueries.insertOption(Task_option(10002, 100, "ANSWER", "A", "hasonlat", "A hasonlat összehasonlít."))
         taskQueries.insertKey(Task_key(100, 1, 10001, 10002))
-        taskQueries.insert(Task(101, 11, 2, "A metafora [[1]].", null, 1, null, false, 0))
+        taskQueries.insert(Task(101, 11, 2, "A metafora [[1]].", null, 1, null, false, false, 0))
         taskQueries.insertAcceptedAnswer(Task_accepted_answer(10101, 101, 1, "azonosít", false))
         learningUnitQueries.insert(Learning_unit(50, 11, "SUMMARY", "Mi a szókép?", null, 3, 5, 10, 1, true, 0))
         learningUnitQueries.insertPage(Unit_page(50, 1, "Mi a szókép?"))
@@ -184,7 +184,7 @@ class ContentRepositoryImplTest {
             topicQueries.insert(Topic(10, 1, null, "Stilisztika", null, 1, true))
             taskFormatQueries.insert(Task_format(1, "TRUE_FALSE", "TF", "CHOICE", null))
             (1L..520L).forEach { id ->
-                taskQueries.insert(Task(id, 10, 1, "Q$id", null, 1, null, true, 0))
+                taskQueries.insert(Task(id, 10, 1, "Q$id", null, 1, null, true, false, 0))
             }
         }
         val bulkRepo = ContentRepositoryImpl({ bulkDb }, dbDispatcher)

@@ -8,6 +8,7 @@ CREATE TABLE task (
     max_points         INTEGER NOT NULL DEFAULT 1,
     answer_word_limit  INTEGER,
     is_active          INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    is_strict          INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0 CHECK (is_strict IN (0, 1)),
     created_at         INTEGER NOT NULL,
     CONSTRAINT pk_task PRIMARY KEY (task_id),
     CONSTRAINT fk_task_topic FOREIGN KEY (topic_id)

@@ -93,12 +93,11 @@ fun AppChoiceChip(
         if (selected) {
             AnimatedChipCheck(labelColor, Modifier.size(layout.iconSmall))
         }
-        // a long label (an answer option of a test) wraps instead of being cut; weight keeps the check mark in view
+        // a long label (an answer option of a test) wraps within the remaining width after the check mark
         BasicText(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = { labelColor.value },
-            modifier = Modifier.weight(1f, fill = false),
         )
     }
 }

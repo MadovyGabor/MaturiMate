@@ -17,9 +17,10 @@ class AnswerCheckerTest {
         format: TaskFormat,
         key: List<KeySlot> = emptyList(),
         accepted: List<AcceptedAnswer> = emptyList(),
+        isStrict: Boolean = false,
     ) = Task(
         id = 1, topicId = 1, format = format, questionText = "?", explanation = null, maxPoints = 1, answerWordLimit = null,
-        isActive = true, options = listOf(TaskOption("A", "a", OptionRole.ANSWER)), key = key, acceptedAnswers = accepted, attachments = emptyList(),
+        isActive = true, isStrict = isStrict, options = listOf(TaskOption("A", "a", OptionRole.ANSWER)), key = key, acceptedAnswers = accepted, attachments = emptyList(),
     )
 
     private fun choice(vararg pairs: Pair<Int, String>) = Answer.Choice(mapOf(*pairs))
@@ -89,9 +90,21 @@ class AnswerCheckerTest {
     }
 
     @Test
-    fun aMissingAccentIsAMistake() {
-        val task = task(TaskFormat.SHORT_ANSWER, accepted = answers)
-        assertFalse(AnswerChecker.check(task, typed(1 to "megszemelyesites")).correct)
+    fun missingAccentsAreAcceptedByDefaultAndRejectedWhenStrict() {
+        val tolerant = task(TaskFormat.SHORT_ANSWER, accepted = answers)
+        assertTrue(AnswerChecker.check(tolerant, typed(1 to "megszemelyesites")).correct)
+        assertTrue(AnswerChecker.check(tolerant, typed(1 to "megszeme\u0301lyesi\u0301te\u0301s")).correct)
+
+        val slovak = task(TaskFormat.SHORT_ANSWER, accepted = listOf(AcceptedAnswer(1, "štúrovec", false)))
+        assertTrue(AnswerChecker.check(slovak, typed(1 to "sturovec")).correct)
+
+        val strict = task(TaskFormat.SHORT_ANSWER, accepted = answers, isStrict = true)
+        assertFalse(AnswerChecker.check(strict, typed(1 to "megszemelyesites")).correct)
+        assertTrue(AnswerChecker.check(strict, typed(1 to "Megszemélyesítés")).correct)
+        assertTrue(AnswerChecker.check(strict, typed(1 to "megszeme\u0301lyesi\u0301te\u0301s")).correct)
+
+        val accentedHint = task(TaskFormat.SHORT_ANSWER, accepted = listOf(AcceptedAnswer(1, "ékírás", false)))
+        assertEquals(AnswerHint('é', 6), AnswerChecker.hint(accentedHint))
     }
 
     @Test

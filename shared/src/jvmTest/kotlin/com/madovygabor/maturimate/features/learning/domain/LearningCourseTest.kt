@@ -126,7 +126,6 @@ class LearningCourseTest {
     fun partsListTheRootTopicsWithTheirProgress() = runBlocking {
         val parts = course(50).parts(1).data()
         assertEquals(null, parts.title)
-        assertEquals(null, parts.finalTest)
         val part = parts.topics.single()
         assertEquals(10L, part.topic.id)
         assertEquals(StepCount(1, 5), part.steps)
@@ -154,7 +153,7 @@ class LearningCourseTest {
     }
 
     @Test
-    fun topicWithTopicsBelowIsABranchWithItsFinalTest() = runBlocking {
+    fun topicWithTopicsBelowIsABranch() = runBlocking {
         val branch = course(50, 51).topic(10).data()
         assertIs<TopicLevel.Branch>(branch)
         assertEquals("Nyelvtan", branch.title)
@@ -166,21 +165,6 @@ class LearningCourseTest {
         assertEquals(1, branch.topics[0].lessons)
         assertEquals(2, branch.topics[0].tests)
         assertEquals(StepCount(0, 1), branch.topics[1].steps)
-        val final = branch.finalTest!!
-        assertEquals(StepKind.FINAL_TEST, final.kind)
-        assertEquals(StepState.TODO, final.state)
-    }
-
-    @Test
-    fun finalTestIsCurrentWhenEverythingBelowIsDone() = runBlocking {
-        val branch = course(50, 51, 52, 60).topic(10).data()
-        assertEquals(StepState.CURRENT, (branch as TopicLevel.Branch).finalTest!!.state)
-    }
-
-    @Test
-    fun finalTestIsDoneWhenItIsCompleted() = runBlocking {
-        val branch = course(50, 51, 52, 60, 70).topic(10).data()
-        assertEquals(StepState.DONE, (branch as TopicLevel.Branch).finalTest!!.state)
     }
 
     @Test
@@ -195,16 +179,8 @@ class LearningCourseTest {
     }
 
     @Test
-    fun unknownSubjectPartsIsNotFoundAndEmptyBranchKeepsFinalTestLocked() = runBlocking {
+    fun unknownSubjectPartsIsNotFound() = runBlocking {
         assertEquals(OperationResult.Error(LearningError.NOT_FOUND), course().parts(999L))
-
-        // Add a parent topic with an empty child topic and a FINAL test: total below is 0, so FINAL stays TODO.
-        database.topicQueries.insert(Topic(20, 1, null, "Üres rész", null, 2, true))
-        database.topicQueries.insert(Topic(21, null, 20, "Üres téma", null, 1, true))
-        database.practice(71, 20, 1, "FINAL")
-
-        val branch = course().topic(20).data() as TopicLevel.Branch
-        assertEquals(StepState.TODO, branch.finalTest!!.state)
     }
 
     @Test

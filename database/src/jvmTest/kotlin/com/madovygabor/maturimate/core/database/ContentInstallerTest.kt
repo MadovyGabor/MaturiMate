@@ -247,7 +247,7 @@ class ContentInstallerTest {
                 val parent = if (danglingChild) 9999 else t.root
                 sql("INSERT INTO topic VALUES (${t.child}, NULL, $parent, '$label child ${t.subject}', NULL, 1, 1)")
                 sql("INSERT INTO learning_unit VALUES (${t.unit}, ${t.child}, 'SUMMARY', '$label unit', NULL, 1, 5, 10, 1, 1, 0)")
-                sql("INSERT INTO task VALUES ($task, ${t.child}, 1, 'q', NULL, 1, NULL, 1, 0)")
+                sql("INSERT INTO task VALUES ($task, ${t.child}, 1, 'q', NULL, 1, NULL, 1, 0, 0)")
                 sql("INSERT INTO unit_task VALUES (${t.unit}, $task, 1, 1)")
                 sql("INSERT INTO task_option VALUES ($task, $task, 'ANSWER', 'A', 'a', NULL)")
                 sql("INSERT INTO task_key VALUES ($task, 1, NULL, $task)")
@@ -387,6 +387,18 @@ class ContentInstallerTest {
         var attempts = 0
         assertEquals(SwapResult.NothingPending, installer.swapPending(beforeBuild = { attempts++ }))
         assertEquals(0, attempts)
+    }
+
+    @Test
+    fun oldSchemaPartsAreIgnoredWhenRebuilding() {
+        val v1Pack = treeDb(Tree(1, 5, 6, 7), label = "v1")
+        storage.savePart(ContentInstaller.packName(1), v1Pack, manifest(v1Pack, 2026111401, schema = 1, subjects = listOf(1)))
+        val current = treeDb(Tree(1, 10, 11, 12), label = "v2")
+        assertIs<ContentInstallResult.Installed>(
+            installer.installIfNewer(current, manifest(current, 2026111401, ContentManifest.KIND_STARTER, listOf(1)))
+        )
+        assertEquals(listOf(10L, 11L), installedIds("topic", "topic_id"))
+        assertEquals(null, installer.availableSubject(1)?.takeIf { it.contentVersion == 2026111401L && it.kind == ContentManifest.KIND_FULL })
     }
 
     private fun assertFailsWithAny(block: () -> Unit) {

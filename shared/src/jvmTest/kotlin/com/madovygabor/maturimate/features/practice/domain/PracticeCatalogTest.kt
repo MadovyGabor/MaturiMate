@@ -73,7 +73,7 @@ class PracticeCatalogTest {
         tasks.forEachIndexed { index, task ->
             // the task row is shared between units; the first unit that uses it creates it (103 is switched off)
             if (taskQueries.selectById(task).executeAsOneOrNull() == null) {
-                taskQueries.insert(Task(task, topic, 1, "Kérdés $task", null, 1, null, task != 103L, 0))
+                taskQueries.insert(Task(task, topic, 1, "Kérdés $task", null, 1, null, task != 103L, false, 0))
             }
             learningUnitQueries.insertUnitTask(Unit_task(id, task, index + 1L, true))
         }

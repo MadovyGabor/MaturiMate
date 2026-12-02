@@ -96,6 +96,7 @@ data class TaskEntry(
     @SerialName("max_points") val maxPoints: Int = 1,
     @SerialName("answer_word_limit") val answerWordLimit: Int? = null,
     @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("is_strict") val isStrict: Boolean = false,
     val options: List<OptionEntry> = emptyList(),
     /** Correct option per answer slot (choice formats). */
     val key: List<KeyEntry> = emptyList(),

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -25,15 +26,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
+import com.madovygabor.maturimate.core.presentation.theme.motion
 import com.madovygabor.maturimate.core.presentation.theme.spacing
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppButtonVariant
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppPathStep
+import kotlinx.coroutines.launch
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressCard
 import com.madovygabor.maturimate.core.presentation.uiComponents.CardProgress
 import com.madovygabor.maturimate.core.presentation.uiComponents.PathStepState
@@ -50,6 +61,7 @@ import maturimate.shared.generated.resources.path_sign_up_step_text
 import maturimate.shared.generated.resources.path_sign_up_step_title
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.common_back
+import maturimate.shared.generated.resources.learning_jump_to_current
 import maturimate.shared.generated.resources.learning_part_meta
 import maturimate.shared.generated.resources.learning_parts_hint
 import maturimate.shared.generated.resources.learning_parts_title
@@ -172,7 +184,27 @@ fun TopicContent(
                 }
             }
             is TopicLevel.Path -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                val listState = rememberLazyListState()
+                val scope = rememberCoroutineScope()
+                val motion = MaterialTheme.motion
+                val currentIndex = level.steps.indexOfFirst { it.state == StepState.CURRENT || it.state == StepState.SIGN_UP }
+                var scrolledOnce by rememberSaveable(level.title) { mutableStateOf(false) }
+                LaunchedEffect(currentIndex) {
+                    if (currentIndex > 0 && !scrolledOnce) {
+                        scrolledOnce = true
+                        if (motion.reduced) listState.scrollToItem(currentIndex + 1)
+                        else listState.animateScrollToItem(currentIndex + 1)
+                    }
+                }
+                val showJump by remember(currentIndex) {
+                    derivedStateOf {
+                        currentIndex >= 0 &&
+                            listState.layoutInfo.visibleItemsInfo.isNotEmpty() &&
+                            listState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex + 1 }
+                    }
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.widthIn(max = layout.contentMaxWidth),
                     contentPadding = PaddingValues(spacing.space4),
                 ) {
@@ -203,6 +235,19 @@ fun TopicContent(
                             Step(step, isFirst = index == 0, isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
                         }
                     }
+                }
+                if (showJump) {
+                    AppButton(
+                        text = stringResource(Res.string.learning_jump_to_current),
+                        onClick = {
+                            scope.launch {
+                                if (motion.reduced) listState.scrollToItem(currentIndex + 1)
+                                else listState.animateScrollToItem(currentIndex + 1)
+                            }
+                        },
+                        variant = AppButtonVariant.TONAL,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(spacing.space4),
+                    )
                 }
             }
         }
