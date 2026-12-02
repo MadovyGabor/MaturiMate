@@ -85,8 +85,8 @@ fun AppGapField(
                 ) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { inner() }
                     when (state) {
-                        AnswerState.CORRECT -> Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
-                        AnswerState.WRONG -> Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
+                        AnswerState.CORRECT -> Icon(Icons.Rounded.Check, contentDescription = null, tint = look.iconTint, modifier = Modifier.size(layout.iconSmall))
+                        AnswerState.WRONG -> Icon(Icons.Rounded.Close, contentDescription = null, tint = look.iconTint, modifier = Modifier.size(layout.iconSmall))
                         else -> Unit
                     }
                 }

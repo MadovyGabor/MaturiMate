@@ -1,17 +1,22 @@
 package com.madovygabor.maturimate.features.learning.presentation.test
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -35,6 +40,7 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppFeedbackShee
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressBar
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppResultRow
 import com.madovygabor.maturimate.core.presentation.uiComponents.FeedbackLine
+import com.madovygabor.maturimate.core.presentation.uiComponents.PlatformVerticalScrollbar
 import com.madovygabor.maturimate.core.presentation.utils.plainText
 import com.madovygabor.maturimate.features.learning.domain.RoundEntry
 import com.madovygabor.maturimate.features.learning.domain.RoundKind
@@ -75,6 +81,44 @@ internal fun ResultContent(
     val practice = state.kind == RoundKind.PRACTICE
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
+    val listState = rememberLazyListState()
+    val headerBlock = @Composable {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.space4)) {
+            Text(titleOverride ?: state.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(
+                    when {
+                        practice -> Res.string.practice_result_title
+                        state.passed -> Res.string.test_result_good
+                        else -> Res.string.test_result_failed
+                    }
+                ),
+                style = MaterialTheme.typography.displaySmall,
+            )
+            Text(stringResource(Res.string.lesson_page_position, state.correctCount, state.total), style = MaterialTheme.typography.displayMedium)
+            AppProgressBar(state.correctCount.toFloat() / state.total.coerceAtLeast(1), color = MaterialTheme.extendedColors.brandGold)
+            if (!practice && !state.passed) {
+                // the next step of the path stays locked until a round is passed
+                Text(
+                    stringResource(Res.string.test_pass_needed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    val actionButtons = @Composable {
+        // a passed test goes back to the path; one that is not passed tries again first; practice offers another round
+        val back = stringResource(if (practice) Res.string.practice_back else Res.string.test_back_to_path)
+        val again = stringResource(if (practice) Res.string.practice_again else Res.string.test_again)
+        if (state.passed && !practice) {
+            AppButton(back, actions.onClose, modifier = Modifier.fillMaxWidth())
+            AppButton(again, actions.onAgain, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.OUTLINED)
+        } else {
+            AppButton(again, actions.onAgain, modifier = Modifier.fillMaxWidth())
+            AppButton(back, actions.onClose, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.OUTLINED)
+        }
+    }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -88,57 +132,63 @@ internal fun ResultContent(
             },
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.widthIn(max = layout.contentMaxWidth).fillMaxHeight()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = spacing.space4, vertical = spacing.space2)) {
-                IconButton(onClick = actions.onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.lesson_close)) }
-            }
-            LazyColumn(
-                modifier = Modifier.weight(1f).padding(horizontal = spacing.space4),
-                verticalArrangement = Arrangement.spacedBy(spacing.space3),
-            ) {
-                item(key = "header") {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.space4)) {
-                        Text(titleOverride ?: state.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            stringResource(
-                                when {
-                                    practice -> Res.string.practice_result_title
-                                    state.passed -> Res.string.test_result_good
-                                    else -> Res.string.test_result_failed
-                                }
-                            ),
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                        Text(stringResource(Res.string.lesson_page_position, state.correctCount, state.total), style = MaterialTheme.typography.displayMedium)
-                        AppProgressBar(state.correctCount.toFloat() / state.total.coerceAtLeast(1), color = MaterialTheme.extendedColors.brandGold)
-                        if (!practice && !state.passed) {
-                            // the next step of the path stays locked until a round is passed
-                            Text(
-                                stringResource(Res.string.test_pass_needed),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        val wide = maxWidth >= layout.breakpointExpanded
+        if (wide) {
+            Row(Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .width(layout.sidePanelWidth)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(spacing.space4),
+                    verticalArrangement = Arrangement.spacedBy(spacing.space4),
+                ) {
+                    IconButton(onClick = actions.onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.lesson_close)) }
+                    headerBlock()
+                    Spacer(Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
+                        actionButtons()
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.widthIn(max = layout.contentMaxWidth).fillMaxWidth(),
+                        contentPadding = PaddingValues(spacing.space4),
+                        verticalArrangement = Arrangement.spacedBy(spacing.space3),
+                    ) {
+                        items(state.entries, key = { it.task.id }) { entry ->
+                            AppResultRow(
+                                correct = entry.correct,
+                                title = plainText(entry.task.questionText),
+                                lines = if (entry.correct) emptyList() else reviewLines(entry),
                             )
                         }
                     }
-                }
-                items(state.entries, key = { it.task.id }) { entry ->
-                    AppResultRow(
-                        correct = entry.correct,
-                        title = plainText(entry.task.questionText),
-                        lines = if (entry.correct) emptyList() else reviewLines(entry),
-                    )
+                    PlatformVerticalScrollbar(listState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(spacing.space4), verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
-                // a passed test goes back to the path; one that is not passed tries again first; practice offers another round
-                val back = stringResource(if (practice) Res.string.practice_back else Res.string.test_back_to_path)
-                val again = stringResource(if (practice) Res.string.practice_again else Res.string.test_again)
-                if (state.passed && !practice) {
-                    AppButton(back, actions.onClose, modifier = Modifier.fillMaxWidth())
-                    AppButton(again, actions.onAgain, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.OUTLINED)
-                } else {
-                    AppButton(again, actions.onAgain, modifier = Modifier.fillMaxWidth())
-                    AppButton(back, actions.onClose, modifier = Modifier.fillMaxWidth(), variant = AppButtonVariant.OUTLINED)
+        } else {
+            Column(Modifier.widthIn(max = layout.contentMaxWidth).fillMaxHeight()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = spacing.space4, vertical = spacing.space2)) {
+                    IconButton(onClick = actions.onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.lesson_close)) }
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).padding(horizontal = spacing.space4),
+                    verticalArrangement = Arrangement.spacedBy(spacing.space3),
+                ) {
+                    item(key = "header") { headerBlock() }
+                    items(state.entries, key = { it.task.id }) { entry ->
+                        AppResultRow(
+                            correct = entry.correct,
+                            title = plainText(entry.task.questionText),
+                            lines = if (entry.correct) emptyList() else reviewLines(entry),
+                        )
+                    }
+                }
+                Column(Modifier.fillMaxWidth().padding(spacing.space4), verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
+                    actionButtons()
                 }
             }
         }
@@ -146,7 +196,12 @@ internal fun ResultContent(
 }
 
 @Composable
-internal fun Feedback(state: TestUiState.Ready, onNext: () -> Unit) {
+internal fun Feedback(
+    state: TestUiState.Ready,
+    onNext: () -> Unit,
+    floating: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val task = state.task
     val correct = state.result?.correct == true
     val whyLabel = stringResource(Res.string.test_why_not)
@@ -157,13 +212,14 @@ internal fun Feedback(state: TestUiState.Ready, onNext: () -> Unit) {
         }
         task.explanation?.trim()?.takeIf { it.isNotEmpty() }?.let { add(FeedbackLine(null, it)) }
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         AppFeedbackSheet(
             correct = correct,
             title = stringResource(if (correct) Res.string.test_correct else Res.string.test_wrong),
             lines = lines,
             buttonText = stringResource(if (state.isLast) Res.string.test_finish else Res.string.common_next),
             onNext = onNext,
+            floating = floating,
         )
     }
 }

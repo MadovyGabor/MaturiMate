@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
@@ -55,10 +55,12 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppDelayedSpinn
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppPathStep
 import kotlinx.coroutines.launch
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressBar
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressCard
 import com.madovygabor.maturimate.core.presentation.uiComponents.CardProgress
 import com.madovygabor.maturimate.core.presentation.uiComponents.PathStepState
 import com.madovygabor.maturimate.core.presentation.uiComponents.PathStepStyle
+import com.madovygabor.maturimate.core.presentation.uiComponents.PlatformVerticalScrollbar
 import com.madovygabor.maturimate.core.presentation.uiComponents.RingProgress
 import com.madovygabor.maturimate.features.learning.domain.TopicSearchHit
 import com.madovygabor.maturimate.features.userProfile.presentation.label
@@ -177,26 +179,26 @@ fun TopicContent(
         is TopicUiState.Ready -> when (val level = state.level) {
             is TopicLevel.Branch -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val columns = if (maxWidth >= layout.breakpointMedium) 2 else 1
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    modifier = Modifier.widthIn(max = layout.contentMaxWidth * 2),
+                val branchListState = rememberLazyListState()
+                LazyColumn(
+                    state = branchListState,
+                    modifier = Modifier.widthIn(max = layout.contentMaxWidth * 2).fillMaxWidth(),
                     contentPadding = PaddingValues(spacing.space4),
                     verticalArrangement = Arrangement.spacedBy(spacing.space3),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.space3),
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
+                    item(key = "header") {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.space1)) {
                             BackRow(label = level.parentTitle ?: subjectName, onBack = onBack)
                             Text(level.title ?: stringResource(Res.string.learning_parts_title), style = MaterialTheme.typography.headlineMedium)
                             Text(
                                 stringResource(if (isSubjectParts) Res.string.learning_parts_hint else Res.string.learning_topics_hint),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     if (level.topics.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "empty") {
                             Text(
                                 stringResource(Res.string.learning_topics_empty),
                                 style = MaterialTheme.typography.bodyLarge,
@@ -204,7 +206,7 @@ fun TopicContent(
                             )
                         }
                     } else {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "search") {
                             TopicSearchSection(
                                 query = searchQuery,
                                 hits = searchHits,
@@ -214,106 +216,171 @@ fun TopicContent(
                         }
                         val hasSections = level.topics.any { it.topic.section != null }
                         if (!hasSections) {
-                            items(level.topics, key = { it.topic.id }) { summary ->
-                                TopicRow(
-                                    summary,
-                                    compact = columns == 1 && level.title != null,
-                                    useRing = level.title != null,
-                                    onClick = { onTopicClick(summary) },
-                                )
-                            }
+                            branchTopicItems(
+                                topics = level.topics,
+                                columns = columns,
+                                compact = columns == 1 && level.title != null,
+                                useRing = level.title != null,
+                                itemSpacing = spacing.space3,
+                                onTopicClick = onTopicClick,
+                            )
                         } else {
                             val grouped = linkedMapOf<String?, MutableList<TopicSummary>>()
                             level.topics.forEach { grouped.getOrPut(it.topic.section) { mutableListOf() }.add(it) }
                             grouped.forEach { (section, sectionTopics) ->
                                 if (section != null) {
-                                    item(key = "section_$section", span = { GridItemSpan(maxLineSpan) }) {
+                                    item(key = "section_$section") {
                                         TopicSectionHeader(section)
                                     }
                                 }
-                                items(sectionTopics, key = { it.topic.id }) { summary ->
-                                    TopicRow(
-                                        summary,
-                                        compact = columns == 1 && level.title != null,
-                                        useRing = level.title != null,
-                                        onClick = { onTopicClick(summary) },
-                                    )
-                                }
+                                branchTopicItems(
+                                    topics = sectionTopics,
+                                    columns = columns,
+                                    compact = columns == 1 && level.title != null,
+                                    useRing = level.title != null,
+                                    itemSpacing = spacing.space3,
+                                    onTopicClick = onTopicClick,
+                                )
                             }
                         }
                     }
                 }
+                PlatformVerticalScrollbar(branchListState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
             is TopicLevel.Path -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                val wide = maxWidth >= layout.breakpointExpanded
                 val listState = rememberLazyListState()
                 val scope = rememberCoroutineScope()
                 val motion = MaterialTheme.motion
                 val currentIndex = level.steps.indexOfFirst { it.state == StepState.CURRENT || it.state == StepState.SIGN_UP }
+                val scrollTarget = if (wide) currentIndex else currentIndex + 1
                 var scrolledOnce by rememberSaveable(level.title) { mutableStateOf(false) }
-                LaunchedEffect(currentIndex) {
+                LaunchedEffect(currentIndex, wide) {
                     if (currentIndex > 0 && !scrolledOnce) {
                         scrolledOnce = true
-                        if (motion.reduced) listState.scrollToItem(currentIndex + 1)
-                        else listState.animateScrollToItem(currentIndex + 1)
+                        if (motion.reduced) listState.scrollToItem(scrollTarget)
+                        else listState.animateScrollToItem(scrollTarget)
                     }
                 }
-                val showJump by remember(currentIndex) {
+                val showJump by remember(currentIndex, wide) {
                     derivedStateOf {
                         currentIndex >= 0 &&
                             listState.layoutInfo.visibleItemsInfo.isNotEmpty() &&
-                            listState.layoutInfo.visibleItemsInfo.none { it.index == currentIndex + 1 }
+                            listState.layoutInfo.visibleItemsInfo.none { it.index == scrollTarget }
                     }
                 }
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.widthIn(max = layout.contentMaxWidth),
-                    contentPadding = PaddingValues(spacing.space4),
-                ) {
-                    item {
+                val doneCount = level.steps.count { it.state == StepState.DONE }
+                val jumpToCurrent: () -> Unit = {
+                    scope.launch {
+                        if (motion.reduced) listState.scrollToItem(scrollTarget)
+                        else listState.animateScrollToItem(scrollTarget)
+                    }
+                }
+                if (wide) {
+                    Row(Modifier.fillMaxSize()) {
                         Column(
-                            modifier = Modifier.padding(bottom = spacing.space4),
-                            verticalArrangement = Arrangement.spacedBy(spacing.space2),
+                            modifier = Modifier
+                                .width(layout.sidePanelWidth)
+                                .fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(spacing.space4),
+                            verticalArrangement = Arrangement.spacedBy(spacing.space3),
                         ) {
                             BackRow(label = level.parentTitle ?: subjectName, onBack = onBack)
                             Text(level.title, style = MaterialTheme.typography.headlineMedium)
-                            Text(
-                                stringResource(Res.string.learning_steps_done, level.steps.count { it.state == StepState.DONE }, level.steps.size),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            AppProgressBar(
+                                fraction = if (level.steps.isEmpty()) 0f else doneCount.toFloat() / level.steps.size,
+                                color = MaterialTheme.extendedColors.brandGold,
                             )
-                        }
-                    }
-                    if (level.steps.isEmpty()) {
-                        item {
                             Text(
-                                stringResource(Res.string.learning_path_empty),
+                                stringResource(Res.string.learning_steps_done, doneCount, level.steps.size),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (showJump) {
+                                AppButton(
+                                    text = stringResource(Res.string.learning_jump_to_current),
+                                    onClick = jumpToCurrent,
+                                    variant = AppButtonVariant.TONAL,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
-                    } else {
-                        itemsIndexed(level.steps, key = { _, step -> step.unit.id }) { index, step ->
-                            Column(Modifier.fillMaxWidth()) {
-                                Step(step, isFirst = index == 0, isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
-                                if (step.kind == StepKind.TOPIC_TEST && index < level.steps.lastIndex) {
-                                    PathBlockDivider(done = step.state == StepState.DONE)
+                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.widthIn(max = layout.contentMaxWidth).fillMaxWidth(),
+                                contentPadding = PaddingValues(spacing.space4),
+                            ) {
+                                if (level.steps.isEmpty()) {
+                                    item {
+                                        Text(
+                                            stringResource(Res.string.learning_path_empty),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                } else {
+                                    itemsIndexed(level.steps, key = { _, step -> step.unit.id }) { index, step ->
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Step(step, isFirst = index == 0, isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
+                                            if (step.kind == StepKind.TOPIC_TEST && index < level.steps.lastIndex) {
+                                                PathBlockDivider(done = step.state == StepState.DONE)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            PlatformVerticalScrollbar(listState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.widthIn(max = layout.contentMaxWidth),
+                        contentPadding = PaddingValues(spacing.space4),
+                    ) {
+                        item {
+                            Column(
+                                modifier = Modifier.padding(bottom = spacing.space4),
+                                verticalArrangement = Arrangement.spacedBy(spacing.space1),
+                            ) {
+                                BackRow(label = level.parentTitle ?: subjectName, onBack = onBack)
+                                Text(level.title, style = MaterialTheme.typography.headlineMedium)
+                                Text(
+                                    stringResource(Res.string.learning_steps_done, doneCount, level.steps.size),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (level.steps.isEmpty()) {
+                            item {
+                                Text(
+                                    stringResource(Res.string.learning_path_empty),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            itemsIndexed(level.steps, key = { _, step -> step.unit.id }) { index, step ->
+                                Column(Modifier.fillMaxWidth()) {
+                                    Step(step, isFirst = index == 0, isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
+                                    if (step.kind == StepKind.TOPIC_TEST && index < level.steps.lastIndex) {
+                                        PathBlockDivider(done = step.state == StepState.DONE)
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                if (showJump) {
-                    AppButton(
-                        text = stringResource(Res.string.learning_jump_to_current),
-                        onClick = {
-                            scope.launch {
-                                if (motion.reduced) listState.scrollToItem(currentIndex + 1)
-                                else listState.animateScrollToItem(currentIndex + 1)
-                            }
-                        },
-                        variant = AppButtonVariant.TONAL,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(spacing.space4),
-                    )
+                    if (showJump) {
+                        AppButton(
+                            text = stringResource(Res.string.learning_jump_to_current),
+                            onClick = jumpToCurrent,
+                            variant = AppButtonVariant.TONAL,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(spacing.space4),
+                        )
+                    }
                 }
             }
         }
@@ -399,16 +466,56 @@ private fun PathBlockDivider(done: Boolean) {
     }
 }
 
+private fun LazyListScope.branchTopicItems(
+    topics: List<TopicSummary>,
+    columns: Int,
+    compact: Boolean,
+    useRing: Boolean,
+    itemSpacing: Dp,
+    onTopicClick: (TopicSummary) -> Unit,
+) {
+    if (columns == 1) {
+        items(topics, key = { it.topic.id }) { summary ->
+            TopicRow(summary, compact = compact, useRing = useRing, onClick = { onTopicClick(summary) })
+        }
+    } else {
+        val rows = topics.chunked(2)
+        items(rows, key = { it.first().topic.id }) { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+            ) {
+                pair.forEach { summary ->
+                    TopicRow(
+                        summary = summary,
+                        compact = false,
+                        useRing = useRing,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        onClick = { onTopicClick(summary) },
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 /** A part or a topic of a list: its name, what it is about, what is in it and how far the student has got. */
 @Composable
-private fun TopicRow(summary: TopicSummary, compact: Boolean, useRing: Boolean, onClick: () -> Unit) {
+private fun TopicRow(
+    summary: TopicSummary,
+    compact: Boolean,
+    useRing: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val fractionLabel = stringResource(Res.string.learning_steps_fraction, summary.steps.done, summary.steps.total)
     AppProgressCard(
         title = summary.topic.title,
-        // the topics inside a part are a plain list: the name and how far the student has got
+        modifier = modifier,
+        // the topics inside a part omit the description on phones to stay crisp and scannable
         subtitle = if (compact) null else summary.topic.description,
         meta = when {
-            compact -> null
             summary.childTopics > 0 -> stringResource(Res.string.learning_part_meta, summary.childTopics, summary.steps.total)
             else -> stringResource(Res.string.learning_topic_meta, summary.lessons, summary.tests)
         },

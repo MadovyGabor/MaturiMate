@@ -76,19 +76,27 @@ fun SubjectListContent(
     val layout = MaterialTheme.layout
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val columns = if (maxWidth >= layout.breakpointMedium) 2 else 1
+        val gridMaxWidth = if (state is SubjectListUiState.Ready && state.cards.size <= 2 && maxWidth >= layout.breakpointMedium) {
+            layout.breakpointExpanded
+        } else {
+            layout.contentMaxWidth * 2
+        }
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
-            modifier = Modifier.widthIn(max = layout.contentMaxWidth * 2),
+            modifier = Modifier.widthIn(max = gridMaxWidth),
             contentPadding = PaddingValues(spacing.space4),
             verticalArrangement = Arrangement.spacedBy(spacing.space3),
             horizontalArrangement = Arrangement.spacedBy(spacing.space3),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
+                Column(
+                    modifier = Modifier.padding(bottom = spacing.space1),
+                    verticalArrangement = Arrangement.spacedBy(spacing.space1),
+                ) {
                     Text(stringResource(Res.string.learning_subjects_title), style = MaterialTheme.typography.headlineMedium)
                     Text(
                         stringResource(Res.string.learning_subjects_intro),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

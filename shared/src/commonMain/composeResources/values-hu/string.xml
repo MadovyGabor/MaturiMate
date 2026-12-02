@@ -225,7 +225,7 @@
     <!-- Learning: subjects, parts, topics and the path (docs/learning/prototype.html) -->
     <string name="learning_subjects_title">Tantárgyak</string>
     <string name="learning_subjects_intro">Az érettségi tantárgyaid. Válassz egyet, és tanulj témánként.</string>
-    <string name="learning_subjects_empty">Még nincs kiválasztott tantárgyad. A profilodban felveheted őket.</string>
+    <string name="learning_subjects_empty">Még nincs kiválasztott tantárgyad. A beállításokban felveheted őket.</string>
     <string name="learning_subject_parts">%1$d nagy rész</string>
     <string name="learning_parts_title">Mit szeretnél tanulni?</string>
     <string name="learning_parts_hint">Válassz egy részt. Belül megtalálod a hozzá tartozó témákat.</string>

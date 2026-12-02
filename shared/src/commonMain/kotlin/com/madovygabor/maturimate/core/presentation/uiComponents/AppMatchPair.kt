@@ -1,6 +1,9 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -26,6 +31,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
+import com.madovygabor.maturimate.core.presentation.theme.motion
+import com.madovygabor.maturimate.core.presentation.theme.pressScale
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 
 /**
@@ -54,18 +61,38 @@ fun AppMatchPair(
     val colors = MaterialTheme.colorScheme
     val layout = MaterialTheme.layout
     val spacing = MaterialTheme.spacing
+    val motion = MaterialTheme.motion
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
     val look = answerColors(state)
     val checked = state == AnswerState.CORRECT || state == AnswerState.WRONG
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            checked -> look.container
+            hovered && enabled -> colors.surfaceContainer
+            else -> colors.surfaceContainerLow
+        },
+        animationSpec = motion.spec(motion.durationShort),
+        label = "matchPairContainer",
+    )
     val stateDesc = answerStateDescription(state)
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = layout.choiceCardMinHeight)
+            .pressScale(interactionSource)
             .focusRing(MaterialTheme.shapes.medium)
             .semantics { if (stateDesc != null) stateDescription = stateDesc }
-            .selectable(selected = active, enabled = enabled, onClick = onClick, role = Role.RadioButton),
+            .selectable(
+                selected = active,
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick,
+            ),
         shape = MaterialTheme.shapes.medium,
-        color = if (checked) look.container else colors.surfaceContainerLow,
+        color = containerColor,
         contentColor = if (checked) look.content else colors.onBackground,
         border = when {
             checked -> look.border
@@ -93,8 +120,8 @@ fun AppMatchPair(
                 }
                 // a right or wrong pair also shows a check or an X
                 when (state) {
-                    AnswerState.CORRECT -> Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
-                    AnswerState.WRONG -> Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
+                    AnswerState.CORRECT -> Icon(Icons.Rounded.Check, contentDescription = null, tint = look.iconTint, modifier = Modifier.size(layout.iconSmall))
+                    AnswerState.WRONG -> Icon(Icons.Rounded.Close, contentDescription = null, tint = look.iconTint, modifier = Modifier.size(layout.iconSmall))
                     else -> Unit
                 }
             }

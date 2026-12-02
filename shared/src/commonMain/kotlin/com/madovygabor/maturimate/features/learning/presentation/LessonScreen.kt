@@ -1,8 +1,17 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,6 +72,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.madovygabor.maturimate.core.presentation.theme.extendedTypography
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
+import com.madovygabor.maturimate.core.presentation.theme.motion
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButtonVariant
@@ -72,6 +82,7 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppRichText
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppSegmentedProgress
 import com.madovygabor.maturimate.core.presentation.uiComponents.LessonBoxType
+import com.madovygabor.maturimate.core.presentation.uiComponents.PlatformVerticalScrollbar
 import com.madovygabor.maturimate.features.learning.domain.model.BlockType
 import com.madovygabor.maturimate.features.learning.domain.model.LessonBlock
 import com.madovygabor.maturimate.features.learning.domain.model.LessonPage
@@ -250,6 +261,8 @@ fun LessonContent(
                     },
             ) {
                 val wide = maxWidth >= layout.breakpointExpanded
+                val motion = MaterialTheme.motion
+                val slidePx = with(LocalDensity.current) { motion.slideOffset.roundToPx() }
                 LaunchedEffect(wide) { if (wide) contentsOpen = false }
                 val swipeDistance = with(LocalDensity.current) { layout.touchTarget.toPx() }
 
@@ -291,16 +304,35 @@ fun LessonContent(
                                     Res.string.lesson_page_meta,
                                     stringResource(Res.string.lesson_page_position, state.index + 1, state.pages.size),
                                     stringResource(Res.string.lesson_minutes, state.minutes),
-                                ),
+                                ).uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             // a page is short enough to fit; if it does not, it scrolls
-                            Column(
-                                modifier = Modifier.weight(1f).verticalScroll(scrollState),
-                                verticalArrangement = Arrangement.spacedBy(spacing.space4),
-                            ) {
-                                PageContent(state.page)
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                                AnimatedContent(
+                                    targetState = state.index,
+                                    transitionSpec = {
+                                        val forward = targetState >= initialState
+                                        val inOffset = if (forward) slidePx else -slidePx
+                                        val outOffset = if (forward) -slidePx else slidePx
+                                        (slideInHorizontally(motion.spec(motion.durationMedium)) { inOffset } +
+                                            fadeIn(motion.spec(motion.durationMedium)))
+                                            .togetherWith(
+                                                slideOutHorizontally(motion.spec(motion.durationShort)) { outOffset } +
+                                                    fadeOut(motion.spec(motion.durationShort))
+                                            )
+                                    },
+                                    label = "lessonPageTurn",
+                                ) { pageIndex ->
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
+                                        verticalArrangement = Arrangement.spacedBy(spacing.space4),
+                                    ) {
+                                        PageContent(state.pages[pageIndex])
+                                    }
+                                }
+                                PlatformVerticalScrollbar(scrollState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(spacing.space3), verticalAlignment = Alignment.CenterVertically) {
                                 if (!state.isFirst) {
@@ -388,26 +420,41 @@ private fun Block(block: LessonBlock) {
 private fun Contents(state: LessonUiState.Ready, onGoTo: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
+    val motion = MaterialTheme.motion
+    val tocScroll = rememberScrollState()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
         Text(state.title, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         Text(stringResource(Res.string.lesson_contents), style = MaterialTheme.typography.headlineSmall, color = colors.onBackground)
-        Column(
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(spacing.space2),
-        ) {
-            state.pages.forEachIndexed { index, page ->
-                val current = index == state.index
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = MaterialTheme.layout.touchTarget)
-                        .focusRing(MaterialTheme.shapes.medium)
-                        .semantics { selected = current },
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (current) colors.primaryContainer else Color.Transparent,
-                    contentColor = if (current) colors.onPrimaryContainer else colors.onBackground,
-                    onClick = { onGoTo(index) },
-                ) {
+        Box(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(tocScroll),
+                verticalArrangement = Arrangement.spacedBy(spacing.space2),
+            ) {
+                state.pages.forEachIndexed { index, page ->
+                    val current = index == state.index
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val hovered by interactionSource.collectIsHoveredAsState()
+                    val rowColor by animateColorAsState(
+                        targetValue = when {
+                            current -> colors.primaryContainer
+                            hovered -> colors.surfaceContainerHigh
+                            else -> Color.Transparent
+                        },
+                        animationSpec = motion.spec(motion.durationShort),
+                        label = "tocRowContainer",
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = MaterialTheme.layout.touchTarget)
+                            .focusRing(MaterialTheme.shapes.medium)
+                            .semantics { selected = current },
+                        shape = MaterialTheme.shapes.medium,
+                        color = rowColor,
+                        contentColor = if (current) colors.onPrimaryContainer else colors.onBackground,
+                        interactionSource = interactionSource,
+                        onClick = { onGoTo(index) },
+                    ) {
                     Row(
                         modifier = Modifier.padding(horizontal = spacing.space3, vertical = spacing.space2),
                         verticalAlignment = Alignment.CenterVertically,
@@ -428,8 +475,10 @@ private fun Contents(state: LessonUiState.Ready, onGoTo: (Int) -> Unit, modifier
                             style = if (current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
                         )
                     }
+                    }
                 }
             }
+            PlatformVerticalScrollbar(tocScroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
 }

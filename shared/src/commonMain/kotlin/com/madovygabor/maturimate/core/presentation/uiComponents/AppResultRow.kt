@@ -1,7 +1,16 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,11 +29,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -37,6 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
+import com.madovygabor.maturimate.core.presentation.theme.motion
+import com.madovygabor.maturimate.core.presentation.theme.pressScale
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.utils.richText
 import maturimate.shared.generated.resources.Res
@@ -63,7 +75,20 @@ fun AppResultRow(
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
+    val motion = MaterialTheme.motion
     var open by rememberSaveable { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val containerColor by animateColorAsState(
+        targetValue = if (hovered && lines.isNotEmpty()) colors.surfaceContainer else colors.surfaceContainerLow,
+        animationSpec = motion.spec(motion.durationShort),
+        label = "resultRowContainer",
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (open) 180f else 0f,
+        animationSpec = motion.spec(motion.durationShort),
+        label = "resultChevron",
+    )
     val mark = if (correct) MaterialTheme.extendedColors.success else colors.error
     val statusText = stringResource(if (correct) Res.string.test_state_correct else Res.string.test_state_wrong)
     val rowStateDesc = if (lines.isNotEmpty()) {
@@ -75,12 +100,18 @@ fun AppResultRow(
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .let { if (lines.isNotEmpty()) it.pressScale(interactionSource) else it }
             .focusRing(MaterialTheme.shapes.medium)
             .clip(MaterialTheme.shapes.medium)
             .semantics { stateDescription = rowStateDesc }
-            .clickable(enabled = lines.isNotEmpty(), role = Role.Button) { open = !open },
+            .clickable(
+                enabled = lines.isNotEmpty(),
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+            ) { open = !open },
         shape = MaterialTheme.shapes.medium,
-        color = colors.surfaceContainerLow,
+        color = containerColor,
         contentColor = colors.onBackground,
         border = BorderStroke(layout.borderThin, colors.outlineVariant),
     ) {
@@ -106,22 +137,28 @@ fun AppResultRow(
                 )
                 if (lines.isNotEmpty()) {
                     Icon(
-                        if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,
-                        modifier = Modifier.size(layout.icon),
+                        modifier = Modifier.size(layout.icon).graphicsLayer { rotationZ = chevronRotation },
                     )
                 }
             }
-            if (open) {
-                lines.forEach { line ->
-                    Text(
-                        buildAnnotatedString {
-                            if (line.label != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.label + " ") }
-                            append(richText(line.text))
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                    )
+            AnimatedVisibility(
+                visible = open,
+                enter = expandVertically(motion.spec(motion.durationShort)) + fadeIn(motion.spec(motion.durationShort)),
+                exit = shrinkVertically(motion.spec(motion.durationShort)) + fadeOut(motion.spec(motion.durationShort)),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
+                    lines.forEach { line ->
+                        Text(
+                            buildAnnotatedString {
+                                if (line.label != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.label + " ") }
+                                append(richText(line.text))
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

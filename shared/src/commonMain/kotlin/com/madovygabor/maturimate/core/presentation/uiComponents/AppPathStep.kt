@@ -1,11 +1,16 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,6 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
+import com.madovygabor.maturimate.core.presentation.theme.motion
+import com.madovygabor.maturimate.core.presentation.theme.pressScale
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.learning_step_locked
@@ -61,6 +70,7 @@ enum class PathStepState { DONE, CURRENT, TODO }
  * @param isFirst The line starts at the node.
  * @param isLast The line ends at the node.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppPathStep(
     style: PathStepStyle,
@@ -91,22 +101,37 @@ fun AppPathStep(
             PathNode(style, state, nodeSize, halo = spacing.space2)
         }
         val lockedState = if (state == PathStepState.TODO) stringResource(Res.string.learning_step_locked) else null
+        val motion = MaterialTheme.motion
+        val interactionSource = remember { MutableInteractionSource() }
+        val hovered by interactionSource.collectIsHoveredAsState()
+        val baseContainer = when (style) {
+            PathStepStyle.LESSON -> colors.surfaceContainerLow
+            PathStepStyle.MINI -> colors.tertiaryContainer
+            PathStepStyle.TEST -> colors.secondaryContainer
+            PathStepStyle.FINAL -> colors.primaryContainer
+        }
+        val containerColor by animateColorAsState(
+            targetValue = if (hovered && state != PathStepState.TODO && style == PathStepStyle.LESSON) colors.surfaceContainer else baseContainer,
+            animationSpec = motion.spec(motion.durationShort),
+            label = "pathStepContainer",
+        )
         Surface(
             modifier = Modifier
                 .weight(1f)
                 .alpha(if (state == PathStepState.TODO) 0.6f else 1f)
                 .padding(start = spacing.space3, top = spacing.space2, bottom = spacing.space2)
+                .pressScale(interactionSource)
                 .focusRing(MaterialTheme.shapes.medium)
                 .clip(MaterialTheme.shapes.medium)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
                 .semantics { if (lockedState != null) stateDescription = lockedState },
             shape = MaterialTheme.shapes.medium,
-            color = when (style) {
-                PathStepStyle.LESSON -> colors.surfaceContainerLow
-                PathStepStyle.MINI -> colors.tertiaryContainer
-                PathStepStyle.TEST -> colors.secondaryContainer
-                PathStepStyle.FINAL -> colors.primaryContainer
-            },
+            color = containerColor,
             contentColor = when (style) {
                 PathStepStyle.LESSON -> colors.onBackground
                 PathStepStyle.MINI -> colors.onTertiaryContainer
@@ -115,7 +140,7 @@ fun AppPathStep(
             },
             border = if (state == PathStepState.CURRENT) BorderStroke(layout.borderThick, colors.primary)
             else if (style == PathStepStyle.TEST || style == PathStepStyle.FINAL) null
-            else BorderStroke(layout.borderThin, colors.outlineVariant),
+            else BorderStroke(layout.borderThin, if (hovered && state != PathStepState.TODO) colors.outline else colors.outlineVariant),
         ) {
             Column(
                 modifier = Modifier.padding(
@@ -124,14 +149,15 @@ fun AppPathStep(
                 ),
                 verticalArrangement = Arrangement.spacedBy(spacing.space1),
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.space2),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(spacing.space1),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         title,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f, fill = false),
                         style = if (style == PathStepStyle.MINI) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                     )
                     if (stateLabel != null) AppTag(stateLabel, style = if (state == PathStepState.DONE) TagStyle.SUCCESS else TagStyle.HIGHLIGHT)

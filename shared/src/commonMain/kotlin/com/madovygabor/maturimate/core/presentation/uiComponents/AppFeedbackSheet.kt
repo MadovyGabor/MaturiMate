@@ -1,21 +1,22 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,9 +37,8 @@ import com.madovygabor.maturimate.core.presentation.utils.richText
 data class FeedbackLine(val label: String?, val text: String)
 
 /**
- * The sheet at the bottom of a task after the answer is checked: green and "Helyes!" for a right answer, red and
- * "Nem egészen." for a wrong one, with the right answer, the explanation and the button to go on
- * (docs/design-system/components/FeedbackSheet.md).
+ * The sheet at the bottom of a task after the answer is checked (docs/design-system/components/FeedbackSheet.md).
+ * Uses a calm neutral surface with a semantic top accent bar, a Check/X badge, and the standard primary CTA button.
  */
 @Composable
 fun AppFeedbackSheet(
@@ -48,51 +48,61 @@ fun AppFeedbackSheet(
     buttonText: String,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    floating: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val extended = MaterialTheme.extendedColors
     val spacing = MaterialTheme.spacing
-    val container = if (correct) extended.successContainer else colors.errorContainer
-    val content = if (correct) extended.onSuccessContainer else colors.onErrorContainer
+    val layout = MaterialTheme.layout
+    val accent = if (correct) extended.success else colors.error
+    val badgeBg = if (correct) extended.successContainer else colors.errorContainer
+    val badgeFg = if (correct) extended.onSuccessContainer else colors.onErrorContainer
+    val shape = if (floating) MaterialTheme.shapes.large else MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0f), bottomEnd = CornerSize(0f))
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0f), bottomEnd = CornerSize(0f)),
-        color = container,
-        contentColor = content,
+        shape = shape,
+        color = colors.surfaceContainer,
+        contentColor = colors.onBackground,
+        border = if (floating) BorderStroke(layout.borderThin, colors.outlineVariant) else null,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = spacing.space4, vertical = spacing.space4),
-            verticalArrangement = Arrangement.spacedBy(spacing.space3),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.space2)) {
-                Icon(if (correct) Icons.Rounded.Check else Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(MaterialTheme.layout.icon))
-                Text(title, style = MaterialTheme.typography.titleMedium)
-            }
-            if (lines.isNotEmpty()) {
-                Column(
-                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.space2),
-                ) {
-                    lines.forEach { line ->
-                        Text(
-                            buildAnnotatedString {
-                                if (line.label != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.label + " ") }
-                                append(richText(line.text))
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height(layout.pathLine).background(accent))
+            Column(
+                modifier = Modifier.padding(horizontal = spacing.space4, vertical = spacing.space4),
+                verticalArrangement = Arrangement.spacedBy(spacing.space3),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.space2)) {
+                    Surface(
+                        modifier = Modifier.size(layout.stepDot + spacing.space1),
+                        shape = CircleShape,
+                        color = badgeBg,
+                        contentColor = badgeFg,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(if (correct) Icons.Rounded.Check else Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
+                        }
+                    }
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                }
+                if (lines.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(spacing.space2),
+                    ) {
+                        lines.forEach { line ->
+                            Text(
+                                buildAnnotatedString {
+                                    if (line.label != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(line.label + " ") }
+                                    append(richText(line.text))
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
+                AppButton(text = buttonText, onClick = onNext, modifier = Modifier.fillMaxWidth())
             }
-            Button(
-                onClick = onNext,
-                modifier = Modifier.fillMaxWidth().heightIn(min = MaterialTheme.layout.touchTarget),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (correct) extended.success else colors.error,
-                    contentColor = if (correct) extended.onSuccess else colors.onError,
-                ),
-            ) { Text(buttonText, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }

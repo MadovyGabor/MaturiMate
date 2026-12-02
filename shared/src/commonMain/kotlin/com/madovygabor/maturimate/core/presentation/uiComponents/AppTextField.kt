@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -147,12 +148,20 @@ fun AppTextField(
         textStyle = if (code) MaterialTheme.extendedTypography.code else MaterialTheme.typography.bodyLarge,
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = when (correct) {
-                true -> extended.successContainer
-                false -> colors.errorContainer
+                true -> extended.successContainer.copy(alpha = 0.32f).compositeOver(colors.surfaceContainerLowest)
+                false -> colors.errorContainer.copy(alpha = 0.32f).compositeOver(colors.surfaceContainerLowest)
                 null -> colors.surfaceContainerLowest
             },
-            unfocusedContainerColor = if (correct == true) extended.successContainer else colors.surfaceContainerLowest,
-            errorContainerColor = if (correct == false) colors.errorContainer else colors.surfaceContainerLowest,
+            unfocusedContainerColor = when (correct) {
+                true -> extended.successContainer.copy(alpha = 0.32f).compositeOver(colors.surfaceContainerLowest)
+                false -> colors.errorContainer.copy(alpha = 0.32f).compositeOver(colors.surfaceContainerLowest)
+                null -> colors.surfaceContainerLowest
+            },
+            errorContainerColor = if (correct == false) {
+                colors.errorContainer.copy(alpha = 0.32f).compositeOver(colors.surfaceContainerLowest)
+            } else {
+                colors.surfaceContainerLowest
+            },
             focusedBorderColor = when (correct) {
                 true -> extended.success
                 false -> colors.error

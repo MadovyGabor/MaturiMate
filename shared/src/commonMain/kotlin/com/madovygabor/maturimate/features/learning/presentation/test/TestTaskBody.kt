@@ -1,11 +1,14 @@
 package com.madovygabor.maturimate.features.learning.presentation.test
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -46,6 +50,7 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppRichText
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppTag
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppTextField
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppTrueFalseCard
+import com.madovygabor.maturimate.core.presentation.uiComponents.PlatformVerticalScrollbar
 import com.madovygabor.maturimate.core.presentation.uiComponents.TagStyle
 import com.madovygabor.maturimate.core.presentation.utils.TextPart
 import com.madovygabor.maturimate.core.presentation.utils.richText
@@ -261,11 +266,14 @@ internal fun ColumnScope.TaskBody(state: TestUiState.Ready, actions: TestActions
 private fun ColumnScope.Scrolling(resetKey: Any, content: @Composable ColumnScope.() -> Unit) {
     val scrollState = rememberScrollState()
     LaunchedEffect(resetKey) { scrollState.scrollTo(0) }
-    Column(
-        modifier = Modifier.weight(1f).verticalScroll(scrollState),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.space4),
-        content = content,
-    )
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.space4),
+            content = content,
+        )
+        PlatformVerticalScrollbar(scrollState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

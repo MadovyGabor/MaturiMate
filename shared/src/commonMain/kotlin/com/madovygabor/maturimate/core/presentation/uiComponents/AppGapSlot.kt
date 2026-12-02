@@ -1,5 +1,7 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -15,6 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +28,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
+import com.madovygabor.maturimate.core.presentation.theme.motion
+import com.madovygabor.maturimate.core.presentation.theme.pressScale
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.test_state_empty
@@ -49,22 +55,37 @@ fun AppGapSlot(
 ) {
     val layout = MaterialTheme.layout
     val spacing = MaterialTheme.spacing
+    val motion = MaterialTheme.motion
+    val interactionSource = remember { MutableInteractionSource() }
     val look = answerColors(state)
+    val containerColor by animateColorAsState(
+        targetValue = if (word == null) MaterialTheme.colorScheme.surfaceContainerLowest else look.container,
+        animationSpec = motion.spec(motion.durationShort),
+        label = "gapSlotContainer",
+    )
     val emptyLabel = if (word == null) stringResource(Res.string.test_state_empty) else null
     val stateDesc = answerStateDescription(state, emptyLabel = emptyLabel)
     Surface(
         modifier = modifier
             .defaultMinSize(minWidth = layout.gapSlotMinWidth)
             .heightIn(min = layout.gapSlotHeight)
+            .pressScale(interactionSource)
             .focusRing(MaterialTheme.shapes.small)
             .clip(MaterialTheme.shapes.small)
             .semantics {
                 if (description != null) contentDescription = description
                 if (stateDesc != null) stateDescription = stateDesc
             }
-            .selectable(selected = word != null, enabled = enabled, onClick = onClick, role = Role.Button),
+            .selectable(
+                selected = word != null,
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         shape = MaterialTheme.shapes.small,
-        color = if (word == null) MaterialTheme.colorScheme.surfaceContainerLowest else look.container,
+        color = containerColor,
         contentColor = if (word == null) MaterialTheme.colorScheme.onSurfaceVariant else look.content,
         border = look.border,
     ) {
@@ -75,8 +96,8 @@ fun AppGapSlot(
         ) {
             Text(word ?: number.toString(), style = MaterialTheme.typography.labelLarge)
             when (state) {
-                AnswerState.CORRECT -> Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
-                AnswerState.WRONG -> Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
+                AnswerState.CORRECT -> Icon(Icons.Rounded.Check, contentDescription = null, tint = look.iconTint, modifier = Modifier.size(layout.iconSmall))
+                AnswerState.WRONG -> Icon(Icons.Rounded.Close, contentDescription = null, tint = look.iconTint, modifier = Modifier.size(layout.iconSmall))
                 else -> Unit
             }
         }

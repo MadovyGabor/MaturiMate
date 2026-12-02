@@ -1,6 +1,9 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,11 +17,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
+import com.madovygabor.maturimate.core.presentation.theme.motion
+import com.madovygabor.maturimate.core.presentation.theme.pressScale
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 
 /** The progress shown at the bottom of an [AppProgressCard]: the bar and its value as text ("2 / 8"). */
@@ -79,13 +86,22 @@ fun AppProgressCard(
     }
     val border = BorderStroke(layout.borderThin, colors.outlineVariant)
     if (onClick != null) {
+        val motion = MaterialTheme.motion
+        val interactionSource = remember { MutableInteractionSource() }
+        val hovered by interactionSource.collectIsHoveredAsState()
+        val containerColor by animateColorAsState(
+            targetValue = if (hovered) colors.surfaceContainer else colors.surfaceContainerLow,
+            animationSpec = motion.spec(motion.durationShort),
+            label = "progressCardContainer",
+        )
         Surface(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth().focusRing(MaterialTheme.shapes.large),
+            modifier = modifier.fillMaxWidth().pressScale(interactionSource).focusRing(MaterialTheme.shapes.large),
             shape = MaterialTheme.shapes.large,
-            color = colors.surfaceContainerLow,
+            color = containerColor,
             contentColor = colors.onBackground,
-            border = border,
+            border = if (hovered) BorderStroke(layout.borderThin, colors.outline) else border,
+            interactionSource = interactionSource,
         ) { body() }
     } else {
         Surface(

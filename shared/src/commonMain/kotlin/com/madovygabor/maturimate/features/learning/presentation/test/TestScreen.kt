@@ -1,5 +1,14 @@
 package com.madovygabor.maturimate.features.learning.presentation.test
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +46,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.layout
+import com.madovygabor.maturimate.core.presentation.theme.motion
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButtonVariant
@@ -203,6 +214,9 @@ fun TestContent(
                         .onPreviewKeyEvent { event -> handleReadyKeyEvent(event, state, actions) },
                     contentAlignment = Alignment.TopCenter,
                 ) {
+                    val wide = maxWidth >= layout.breakpointExpanded
+                    val motion = MaterialTheme.motion
+                    val slidePx = with(LocalDensity.current) { motion.slideOffset.roundToPx() }
                     Column(Modifier.widthIn(max = layout.contentMaxWidth).fillMaxHeight()) {
                         Column(
                             modifier = Modifier.weight(1f).padding(horizontal = spacing.space4).padding(top = spacing.space4),
@@ -210,11 +224,37 @@ fun TestContent(
                         ) {
                             TopBar(state, actions.onClose)
                             Text(titleOverride ?: state.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            TaskBody(state, actions)
+                            AnimatedContent(
+                                targetState = state.index,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                transitionSpec = {
+                                    (slideInHorizontally(motion.spec(motion.durationMedium)) { slidePx } +
+                                        fadeIn(motion.spec(motion.durationMedium)))
+                                        .togetherWith(
+                                            slideOutHorizontally(motion.spec(motion.durationShort)) { -slidePx } +
+                                                fadeOut(motion.spec(motion.durationShort))
+                                        )
+                                },
+                                label = "testTaskTransition",
+                            ) { _ ->
+                                Column(Modifier.fillMaxSize()) {
+                                    TaskBody(state, actions)
+                                }
+                            }
                         }
-                        if (state.checked) {
-                            Feedback(state, actions.onNext)
-                        } else {
+                        AnimatedVisibility(
+                            visible = state.checked,
+                            enter = expandVertically(motion.spec(motion.durationMedium)) + fadeIn(motion.spec(motion.durationMedium)),
+                            exit = shrinkVertically(motion.spec(motion.durationShort)) + fadeOut(motion.spec(motion.durationShort)),
+                        ) {
+                            Feedback(
+                                state = state,
+                                onNext = actions.onNext,
+                                floating = wide,
+                                modifier = if (wide) Modifier.padding(spacing.space4) else Modifier,
+                            )
+                        }
+                        if (!state.checked) {
                             AppButton(
                                 text = stringResource(Res.string.test_check),
                                 onClick = actions.onCheck,
