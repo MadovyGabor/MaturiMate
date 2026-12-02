@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
-import com.madovygabor.maturimate.features.learning.presentation.LoadError
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.nav_practice
 import maturimate.shared.generated.resources.practice_free_none
@@ -44,7 +44,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.layout.Row
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressBar
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.label
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.practice.domain.ScoreSummary
 import com.madovygabor.maturimate.features.practice.domain.TopicScore
 import com.madovygabor.maturimate.features.practice.domain.TopicScores
@@ -118,7 +118,7 @@ fun PracticeContent(
             }
             when (state) {
                 PracticeUiState.Loading -> Unit
-                PracticeUiState.Failed -> LoadError(onRetry)
+                PracticeUiState.Failed -> AppLoadError(onRetry)
                 is PracticeUiState.Ready -> if (wide) {
                     // the free practice and the mistakes on the left, the topic scores and the old material on the right
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.space6)) {

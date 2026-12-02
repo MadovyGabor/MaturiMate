@@ -54,11 +54,11 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppSubjectProgr
 import com.madovygabor.maturimate.core.presentation.uiComponents.ProgressLine
 import com.madovygabor.maturimate.core.presentation.uiComponents.StatItem
 import com.madovygabor.maturimate.core.presentation.uiComponents.TagStyle
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.label
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.learning.domain.RecentActivity
 import com.madovygabor.maturimate.features.learning.domain.StudyTotals
 import com.madovygabor.maturimate.features.learning.domain.model.LessonTestCount
-import com.madovygabor.maturimate.features.learning.presentation.LoadError
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import com.madovygabor.maturimate.features.profileDetails.domain.ProfileSubject
 import com.madovygabor.maturimate.features.profileDetails.domain.ProfileSummary
 import kotlinx.datetime.DatePeriod
@@ -140,7 +140,7 @@ data class ProfileActions(
 fun ProfileOverviewContent(state: ProfileOverviewUiState, actions: ProfileActions) {
     when (state) {
         ProfileOverviewUiState.Loading -> Unit
-        ProfileOverviewUiState.Failed -> Column(Modifier.fillMaxSize().padding(MaterialTheme.spacing.space4)) { LoadError(actions.onRetry) }
+        ProfileOverviewUiState.Failed -> Column(Modifier.fillMaxSize().padding(MaterialTheme.spacing.space4)) { AppLoadError(actions.onRetry) }
         is ProfileOverviewUiState.Ready -> ProfileReady(state, actions)
     }
 }

@@ -43,13 +43,15 @@ import com.madovygabor.maturimate.core.presentation.theme.motion
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButtonVariant
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppDelayedSpinner
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppPathStep
 import kotlinx.coroutines.launch
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressCard
 import com.madovygabor.maturimate.core.presentation.uiComponents.CardProgress
 import com.madovygabor.maturimate.core.presentation.uiComponents.PathStepState
 import com.madovygabor.maturimate.core.presentation.uiComponents.PathStepStyle
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.label
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.learning.domain.model.LearningUnit
 import com.madovygabor.maturimate.features.learning.domain.model.PathStep
 import com.madovygabor.maturimate.features.learning.domain.model.StepKind
@@ -138,13 +140,13 @@ fun TopicContent(
         TopicUiState.Loading -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = layout.contentMaxWidth).fillMaxWidth().padding(spacing.space4)) {
                 BackRow(label = subjectName, onBack = onBack)
-                DelayedSpinner(Modifier.fillMaxWidth().padding(vertical = spacing.space6))
+                AppDelayedSpinner(Modifier.fillMaxWidth().padding(vertical = spacing.space6))
             }
         }
         TopicUiState.Failed -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = layout.contentMaxWidth).fillMaxWidth().padding(spacing.space4)) {
                 BackRow(label = subjectName, onBack = onBack)
-                LoadError(onRetry)
+                AppLoadError(onRetry)
             }
         }
         is TopicUiState.Ready -> when (val level = state.level) {

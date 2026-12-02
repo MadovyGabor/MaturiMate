@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.stateDescription
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
-import com.madovygabor.maturimate.core.presentation.utils.AppRichText
 
 /**
  * An item of a matching task and the answer matched to it (docs/design-system/components/MatchPair.md). A tap makes

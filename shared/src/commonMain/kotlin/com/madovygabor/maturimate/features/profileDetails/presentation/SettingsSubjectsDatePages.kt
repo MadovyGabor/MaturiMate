@@ -39,7 +39,7 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppDatePickerDi
 import com.madovygabor.maturimate.core.presentation.utils.longDate
 import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.LevelChoice
 import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.SubjectItem
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.label
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.domain.ExamDates
 import com.madovygabor.maturimate.features.userProfile.domain.SubjectLevel

@@ -30,7 +30,6 @@ import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.extendedTypography
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
-import com.madovygabor.maturimate.core.presentation.utils.AppRichText
 
 /** The kinds of box in a lesson page (`:::example`, `:::tip`, `:::note`, `:::warning`, `:::quote`). */
 enum class LessonBoxType { EXAMPLE, TIP, NOTE, WARNING, QUOTE }

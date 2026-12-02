@@ -1,4 +1,4 @@
-package com.madovygabor.maturimate.features.learning.presentation
+package com.madovygabor.maturimate.features.learning.presentation.test
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check

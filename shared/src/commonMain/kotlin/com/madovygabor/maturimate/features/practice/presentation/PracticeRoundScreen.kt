@@ -3,7 +3,7 @@ package com.madovygabor.maturimate.features.practice.presentation
 import maturimate.shared.generated.resources.practice_mistakes_title
 import com.madovygabor.maturimate.features.practice.domain.PracticeMode
 import androidx.compose.runtime.Composable
-import com.madovygabor.maturimate.features.learning.presentation.RoundScreen
+import com.madovygabor.maturimate.features.learning.presentation.test.RoundScreen
 import com.madovygabor.maturimate.features.learning.presentation.TestSessionViewModel
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.practice_free_title

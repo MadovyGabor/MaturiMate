@@ -21,7 +21,7 @@ import com.madovygabor.maturimate.core.presentation.navigation.MainFrame.MainFra
 import com.madovygabor.maturimate.features.appOnboarding.presentation.AppOnboardingNavigation
 import com.madovygabor.maturimate.features.appOnboarding.presentation.OnboardingNavState
 import com.madovygabor.maturimate.features.learning.presentation.LessonScreen
-import com.madovygabor.maturimate.features.learning.presentation.TestScreen
+import com.madovygabor.maturimate.features.learning.presentation.test.TestScreen
 import com.madovygabor.maturimate.features.practice.presentation.PracticePickerScreen
 import com.madovygabor.maturimate.features.practice.presentation.PracticeRoundScreen
 import kotlinx.serialization.modules.SerializersModule

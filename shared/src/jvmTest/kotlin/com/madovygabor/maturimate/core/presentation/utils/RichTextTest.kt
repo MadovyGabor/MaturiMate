@@ -9,6 +9,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import com.madovygabor.maturimate.core.presentation.theme.AppTheme
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppRichText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

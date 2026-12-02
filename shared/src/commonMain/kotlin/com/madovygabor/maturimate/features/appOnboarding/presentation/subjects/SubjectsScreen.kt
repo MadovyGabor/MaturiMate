@@ -39,16 +39,11 @@ import com.madovygabor.maturimate.features.appOnboarding.presentation.onboarding
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.domain.TeachingLanguage
 import com.madovygabor.maturimate.features.userProfile.domain.UserRole
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.level_unknown
 import maturimate.shared.generated.resources.onboarding_change_later
 import maturimate.shared.generated.resources.subject_anj
-import maturimate.shared.generated.resources.subject_anj_b1
-import maturimate.shared.generated.resources.subject_anj_b2
-import maturimate.shared.generated.resources.subject_hu_mjl
-import maturimate.shared.generated.resources.subject_hu_sjsl
-import maturimate.shared.generated.resources.subject_mat
-import maturimate.shared.generated.resources.subject_sk_sjl
 import maturimate.shared.generated.resources.subjects_compulsory
 import maturimate.shared.generated.resources.subjects_english_level
 import maturimate.shared.generated.resources.subjects_level_unknown_hint
@@ -58,7 +53,6 @@ import maturimate.shared.generated.resources.subjects_title_teacher
 import maturimate.shared.generated.resources.subjects_why_other
 import maturimate.shared.generated.resources.subjects_why_student
 import maturimate.shared.generated.resources.subjects_why_teacher
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
@@ -79,17 +73,6 @@ fun SubjectsScreen(
         onNext = { viewModel.onNext(onNext) },
     )
 }
-
-/** The subject's name in the app language. */
-val CatalogSubject.label: StringResource
-    get() = when (this) {
-        CatalogSubject.HUNGARIAN -> Res.string.subject_hu_mjl
-        CatalogSubject.SLOVAK_HU -> Res.string.subject_hu_sjsl
-        CatalogSubject.SLOVAK -> Res.string.subject_sk_sjl
-        CatalogSubject.ENGLISH_B1 -> Res.string.subject_anj_b1
-        CatalogSubject.ENGLISH_B2 -> Res.string.subject_anj_b2
-        CatalogSubject.MATHEMATICS -> Res.string.subject_mat
-    }
 
 @Composable
 fun SubjectsContent(

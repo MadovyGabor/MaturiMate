@@ -35,8 +35,8 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppCheckRow
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppChoiceChip
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppTextField
 import com.madovygabor.maturimate.core.presentation.uiComponents.CheckRowStyle
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.label
-import com.madovygabor.maturimate.features.learning.presentation.LoadError
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.practice.domain.PracticeNode
 import com.madovygabor.maturimate.features.practice.domain.PracticeSubject
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
@@ -134,7 +134,7 @@ fun PickerContent(state: PickerUiState, actions: PickerActions) {
                 }
                 when (state) {
                     PickerUiState.Loading -> Unit
-                    PickerUiState.Failed -> LoadError(actions.onRetry)
+                    PickerUiState.Failed -> AppLoadError(actions.onRetry)
                     is PickerUiState.Ready -> {
                         Text(
                             stringResource(if (state.mistakes) Res.string.mistakes_picker_lead else Res.string.picker_lead),

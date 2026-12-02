@@ -1,4 +1,6 @@
-package com.madovygabor.maturimate.features.learning.presentation
+package com.madovygabor.maturimate.features.learning.presentation.test
+
+import com.madovygabor.maturimate.features.learning.presentation.TestUiState
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity

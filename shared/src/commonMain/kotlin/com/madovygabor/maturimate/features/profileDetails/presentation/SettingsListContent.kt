@@ -57,7 +57,7 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.SettingsValueTo
 import com.madovygabor.maturimate.core.presentation.utils.longDate
 import com.madovygabor.maturimate.features.appOnboarding.presentation.OnboardingStep
 import com.madovygabor.maturimate.features.appOnboarding.presentation.reminder.hoursAndMinutes
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.label
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.content.domain.ContentUpdateState
 import com.madovygabor.maturimate.features.sync.domain.SyncState
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject

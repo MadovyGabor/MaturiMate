@@ -65,17 +65,18 @@ import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppButtonVariant
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppDelayedSpinner
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppLessonBox
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppRichText
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppSegmentedProgress
 import com.madovygabor.maturimate.core.presentation.uiComponents.LessonBoxType
-import com.madovygabor.maturimate.core.presentation.utils.AppRichText
 import com.madovygabor.maturimate.features.learning.domain.model.BlockType
 import com.madovygabor.maturimate.features.learning.domain.model.LessonBlock
 import com.madovygabor.maturimate.features.learning.domain.model.LessonPage
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.common_next
-import maturimate.shared.generated.resources.learning_load_error
-import maturimate.shared.generated.resources.learning_retry
 import maturimate.shared.generated.resources.lesson_box_example
 import maturimate.shared.generated.resources.lesson_box_note
 import maturimate.shared.generated.resources.lesson_box_quote
@@ -181,7 +182,7 @@ fun LessonContent(
                     .padding(spacing.space4),
             ) {
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.lesson_close)) }
-                DelayedSpinner(Modifier.fillMaxWidth().padding(vertical = spacing.space6))
+                AppDelayedSpinner(Modifier.fillMaxWidth().padding(vertical = spacing.space6))
             }
         }
         LessonUiState.Failed -> BoxWithConstraints(
@@ -205,14 +206,7 @@ fun LessonContent(
                     .padding(spacing.space4),
             ) {
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.lesson_close)) }
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = spacing.space6),
-                    verticalArrangement = Arrangement.spacedBy(spacing.space3),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(stringResource(Res.string.learning_load_error), style = MaterialTheme.typography.bodyLarge)
-                    AppButton(stringResource(Res.string.learning_retry), onRetry)
-                }
+                AppLoadError(onRetry, buttonVariant = AppButtonVariant.FILLED)
             }
         }
         is LessonUiState.Ready -> {

@@ -28,7 +28,6 @@ import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
-import com.madovygabor.maturimate.core.presentation.utils.AppRichText
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.test_state_correct
 import maturimate.shared.generated.resources.test_state_wrong

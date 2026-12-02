@@ -35,7 +35,7 @@ import com.madovygabor.maturimate.features.appOnboarding.presentation.components
 import com.madovygabor.maturimate.features.appOnboarding.presentation.goal.hoursPerYear
 import com.madovygabor.maturimate.features.appOnboarding.presentation.onboardingSteps
 import com.madovygabor.maturimate.features.appOnboarding.presentation.reminder.hoursAndMinutes
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.label
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.domain.StudyEstimate
 import com.madovygabor.maturimate.features.userProfile.domain.UserRole

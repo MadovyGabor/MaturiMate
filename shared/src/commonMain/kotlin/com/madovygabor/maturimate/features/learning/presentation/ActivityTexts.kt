@@ -3,7 +3,7 @@ package com.madovygabor.maturimate.features.learning.presentation
 import androidx.compose.runtime.Composable
 import com.madovygabor.maturimate.core.presentation.uiComponents.ActivityIcon
 import com.madovygabor.maturimate.core.presentation.uiComponents.TagStyle
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.label
+import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.learning.domain.ActivityKind
 import com.madovygabor.maturimate.features.learning.domain.RecentActivity
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject

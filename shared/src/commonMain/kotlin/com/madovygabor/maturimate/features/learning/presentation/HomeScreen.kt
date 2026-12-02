@@ -38,6 +38,7 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppActivityCard
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppButton
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppGoalRing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppInfoChip
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppWeekStrip
 import com.madovygabor.maturimate.core.presentation.uiComponents.TagStyle
 import com.madovygabor.maturimate.core.presentation.uiComponents.WeekDotState
@@ -145,7 +146,7 @@ fun HomeContent(
 ) {
     when (state) {
         HomeUiState.Loading -> Unit
-        HomeUiState.Failed -> Column(Modifier.fillMaxSize().padding(MaterialTheme.spacing.space4)) { LoadError(onRetry) }
+        HomeUiState.Failed -> Column(Modifier.fillMaxSize().padding(MaterialTheme.spacing.space4)) { AppLoadError(onRetry) }
         is HomeUiState.Ready -> HomeReady(state.summary, onContinue, onOpenPractice, onAcceptExamDate, onKeepExamDate)
     }
 }

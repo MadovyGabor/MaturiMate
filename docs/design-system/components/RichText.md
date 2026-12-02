@@ -9,4 +9,4 @@ The text of the content (lessons, tasks, explanations) in a given type style. On
 - **Numbered list** (`1. item` lines): the number and a dot, counted by position (the written numbers do not matter), then the item.
 - Items of a list are `space-1` apart, the marker and the text `space-2`; each row merges descendants semantically so screen readers announce the marker and text together. The list as a whole is one block of the paragraph spacing. The marker uses the style of the text, so a list in a box keeps the box's look.
 - Lists are only in lessons (the pipeline rejects them in tasks); the component draws them wherever it is used.
-- Compose: `AppRichText` in `core/presentation/utils/RichText.kt`; `textBlocks()` splits the text into paragraphs and lists.
+- Compose: `AppRichText` in `core/presentation/uiComponents/AppRichText.kt`; `textBlocks()` and `richText()` in `core/presentation/utils/RichText.kt`.

@@ -31,7 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppChoiceChip
-import com.madovygabor.maturimate.features.learning.presentation.LoadError
+import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import com.madovygabor.maturimate.features.profileDetails.domain.HistoryGroup
 import com.madovygabor.maturimate.features.profileDetails.domain.HistorySection
 import kotlinx.datetime.LocalDate
@@ -98,7 +98,7 @@ fun HistoryContent(state: HistoryUiState, onBack: () -> Unit, onFilter: (History
             }
             when (state) {
                 HistoryUiState.Loading -> Unit
-                HistoryUiState.Failed -> LoadError(onRetry)
+                HistoryUiState.Failed -> AppLoadError(onRetry)
                 is HistoryUiState.Ready -> Ready(state, onFilter)
             }
         }
