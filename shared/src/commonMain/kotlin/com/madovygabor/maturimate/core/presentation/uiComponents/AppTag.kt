@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.spacing
 
@@ -19,6 +20,18 @@ enum class TagStyle { NEUTRAL, HIGHLIGHT, SUCCESS }
 @Composable
 fun AppTag(
     text: String,
+    modifier: Modifier = Modifier,
+    style: TagStyle = TagStyle.NEUTRAL,
+) = AppTag(
+    text = AnnotatedString(text),
+    modifier = modifier,
+    style = style,
+)
+
+/** [AppTag] overload supporting styled [AnnotatedString] (e.g. search match highlighting). */
+@Composable
+fun AppTag(
+    text: AnnotatedString,
     modifier: Modifier = Modifier,
     style: TagStyle = TagStyle.NEUTRAL,
 ) {

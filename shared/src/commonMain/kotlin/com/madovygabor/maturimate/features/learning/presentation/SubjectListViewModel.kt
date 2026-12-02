@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.features.learning.domain.LearningCourse
-import com.madovygabor.maturimate.features.learning.domain.TopicSearch
-import com.madovygabor.maturimate.features.learning.domain.TopicSearchHit
 import com.madovygabor.maturimate.features.learning.domain.model.SubjectProgress
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
@@ -31,20 +29,12 @@ class SubjectListViewModel(
     private val profileRepository: UserProfileRepository,
     private val course: LearningCourse,
     contentEpoch: StateFlow<Long> = MutableStateFlow(0L),
-    private val topicSearch: TopicSearch? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<SubjectListUiState>(SubjectListUiState.Loading)
     val state: StateFlow<SubjectListUiState> = _state.asStateFlow()
 
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
-    private val _searchHits = MutableStateFlow<List<TopicSearchHit>>(emptyList())
-    val searchHits: StateFlow<List<TopicSearchHit>> = _searchHits.asStateFlow()
-
     private var refreshJob: Job? = null
-    private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -76,29 +66,6 @@ class SubjectListViewModel(
                 is OperationResult.Error ->
                     if (_state.value is SubjectListUiState.Ready) _state.value else SubjectListUiState.Failed
             }
-            if (_searchQuery.value.trim().length >= TopicSearch.MIN_QUERY_LENGTH) {
-                runSearch(_searchQuery.value)
-            }
-        }
-    }
-
-    fun onSearchQueryChange(query: String) {
-        _searchQuery.value = query
-        runSearch(query)
-    }
-
-    private fun runSearch(query: String) {
-        searchJob?.cancel()
-        if (topicSearch == null || query.trim().length < TopicSearch.MIN_QUERY_LENGTH) {
-            _searchHits.value = emptyList()
-            return
-        }
-        val subjectIds = (_state.value as? SubjectListUiState.Ready)?.cards
-            ?.mapNotNull { it.progress?.subjectId }
-            ?.toSet()
-        searchJob = viewModelScope.launch {
-            val result = topicSearch.search(query, subjectIds = subjectIds)
-            if (result is OperationResult.Success) _searchHits.value = result.data
         }
     }
 }

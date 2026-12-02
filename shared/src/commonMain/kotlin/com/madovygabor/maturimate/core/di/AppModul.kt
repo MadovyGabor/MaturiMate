@@ -264,7 +264,7 @@ val sharedModule = module {
     viewModel { HistoryViewModel(get()) }
     viewModel {
         val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }
-        SubjectListViewModel(get(), get(), contentEpoch, getOrNull())
+        SubjectListViewModel(get(), get(), contentEpoch)
     }
     viewModel { (target: TopicTarget) ->
         val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }

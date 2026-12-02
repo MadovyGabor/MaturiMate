@@ -676,5 +676,7 @@
     <string name="learning_search_placeholder">Hľadať tému alebo kľúčové slovo…</string>
     <string name="learning_search_clear">Vymazať vyhľadávanie</string>
     <string name="learning_search_empty">Žiadne výsledky.</string>
+    <string name="learning_search_open">Hľadať v témach</string>
+    <string name="learning_search_close">Zavrieť vyhľadávanie</string>
     <string name="learning_ring_description">%1$d z %2$d krokov hotových</string>
 </resources>

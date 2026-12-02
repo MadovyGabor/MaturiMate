@@ -10,6 +10,7 @@ data class TopicSearchHit(
     val title: String,
     val parentTitle: String?,
     val matchedTag: String?,
+    val matchedDescription: String? = null,
 )
 
 /**
@@ -72,6 +73,7 @@ class TopicSearch(private val content: ContentRepository) {
                 title = topic.title,
                 parentTitle = parentTitle,
                 matchedTag = matchedTag,
+                matchedDescription = if (descMatch) topic.description else null,
             )
         }
 

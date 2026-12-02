@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +83,7 @@ import maturimate.shared.generated.resources.learning_parts_hint
 import maturimate.shared.generated.resources.learning_parts_title
 import maturimate.shared.generated.resources.learning_path_empty
 import maturimate.shared.generated.resources.learning_ring_description
+import maturimate.shared.generated.resources.learning_search_open
 import maturimate.shared.generated.resources.learning_steps_fraction
 import maturimate.shared.generated.resources.learning_topic_meta
 import maturimate.shared.generated.resources.learning_topics_empty
@@ -180,10 +183,17 @@ fun TopicContent(
             is TopicLevel.Branch -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val columns = if (maxWidth >= layout.breakpointMedium) 2 else 1
                 val branchListState = rememberLazyListState()
+                val showSearch = level.title != null && level.topics.isNotEmpty()
+                var searchOpen by rememberSaveable(level.title) { mutableStateOf(false) }
                 LazyColumn(
                     state = branchListState,
                     modifier = Modifier.widthIn(max = layout.contentMaxWidth * 2).fillMaxWidth(),
-                    contentPadding = PaddingValues(spacing.space4),
+                    contentPadding = PaddingValues(
+                        start = spacing.space4,
+                        top = spacing.space4,
+                        end = spacing.space4,
+                        bottom = if (showSearch) layout.touchTarget + spacing.space8 else spacing.space4,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(spacing.space3),
                 ) {
                     item(key = "header") {
@@ -206,14 +216,6 @@ fun TopicContent(
                             )
                         }
                     } else {
-                        item(key = "search") {
-                            TopicSearchSection(
-                                query = searchQuery,
-                                hits = searchHits,
-                                onQueryChange = onSearchQueryChange,
-                                onHitClick = onSearchHitClick,
-                            )
-                        }
                         val hasSections = level.topics.any { it.topic.section != null }
                         if (!hasSections) {
                             branchTopicItems(
@@ -246,6 +248,36 @@ fun TopicContent(
                     }
                 }
                 PlatformVerticalScrollbar(branchListState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+                if (showSearch) {
+                    FloatingActionButton(
+                        onClick = { searchOpen = true },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(spacing.space4)
+                            .focusRing(MaterialTheme.shapes.large),
+                        shape = MaterialTheme.shapes.large,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = stringResource(Res.string.learning_search_open))
+                    }
+                }
+                if (showSearch && searchOpen) {
+                    TopicSearchDialog(
+                        query = searchQuery,
+                        hits = searchHits,
+                        onQueryChange = onSearchQueryChange,
+                        onHitClick = { hit ->
+                            searchOpen = false
+                            onSearchQueryChange("")
+                            onSearchHitClick(hit)
+                        },
+                        onDismiss = {
+                            searchOpen = false
+                            onSearchQueryChange("")
+                        },
+                    )
+                }
             }
             is TopicLevel.Path -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val wide = maxWidth >= layout.breakpointExpanded

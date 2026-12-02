@@ -72,4 +72,34 @@ class TopicSearchTest {
         val multi = (search.search("ro") as OperationResult.Success).data
         assertTrue(multi.size <= TopicSearch.MAX_RESULTS)
     }
+
+    @Test
+    fun populatesMatchedDescriptionWhenDescriptionMatches() = runBlocking {
+        val hits = (search.search("balladak") as OperationResult.Success).data
+        assertEquals(1, hits.size)
+        assertEquals("Arany János", hits.single().title)
+        assertEquals("Balladák és epika", hits.single().matchedDescription)
+    }
+
+    @Test
+    fun findNormalizedMatchRangeHandlesHuSkAccentsNfdAndWhitespace() {
+        val hu = "Petőfi Sándor"
+        assertEquals("Petőfi", hu.substring(findNormalizedMatchRange(hu, "petofi")!!))
+
+        val sk = "Čapek Karel"
+        assertEquals("Čapek", sk.substring(findNormalizedMatchRange(sk, "capek")!!))
+
+        val nfd = "Peto\u030Bfi"
+        assertEquals("Peto\u030Bfi", nfd.substring(findNormalizedMatchRange(nfd, "petofi")!!))
+
+        val mid = "Hasonlat és metafora"
+        assertEquals("meta", mid.substring(findNormalizedMatchRange(mid, "meta")!!))
+
+        val spaced = "  Petőfi   Sándor  "
+        assertEquals("Petőfi   Sándor", spaced.substring(findNormalizedMatchRange(spaced, "petofi sandor")!!))
+
+        assertEquals(null, findNormalizedMatchRange(hu, ""))
+        assertEquals(null, findNormalizedMatchRange(hu, "   "))
+        assertEquals(null, findNormalizedMatchRange(hu, "arany"))
+    }
 }

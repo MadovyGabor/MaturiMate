@@ -650,5 +650,7 @@
     <string name="learning_search_placeholder">Téma vagy kulcsszó keresése…</string>
     <string name="learning_search_clear">Keresés törlése</string>
     <string name="learning_search_empty">Nincs találat.</string>
+    <string name="learning_search_open">Keresés a témák között</string>
+    <string name="learning_search_close">Keresés bezárása</string>
     <string name="learning_ring_description">%1$d / %2$d lépés kész</string>
 </resources>

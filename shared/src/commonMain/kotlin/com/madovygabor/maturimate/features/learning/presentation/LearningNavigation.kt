@@ -103,7 +103,6 @@ fun LearningNavigation(
                         openedSubjectId = subject.id
                         backStack.add(Route.Main.Subject.Parts(subject.id))
                     },
-                    onSearchHitClick = ::openSearchHit,
                 )
             }
             entry<Route.Main.Subject.Parts> { route ->
@@ -115,7 +114,6 @@ fun LearningNavigation(
                     onLessonClick = onOpenLesson,
                     onTestClick = onOpenTest,
                     onSignUp = onSignUp,
-                    onSearchHitClick = ::openSearchHit,
                 )
             }
             entry<Route.Main.Subject.Topic> { route ->

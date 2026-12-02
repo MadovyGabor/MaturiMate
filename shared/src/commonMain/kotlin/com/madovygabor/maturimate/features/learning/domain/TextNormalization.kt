@@ -33,6 +33,56 @@ internal fun foldAccents(text: String): String = buildString(text.length) {
 internal fun normalizeForSearch(text: String): String =
     foldAccents(composeNfc(normalizeWhitespace(text))).lowercase()
 
+/**
+ * Finds the first character range in [text] whose accent-folded, whitespace-collapsed, lowercased
+ * representation matches [query], or `null` if [query] is blank or not found.
+ */
+internal fun findNormalizedMatchRange(text: String, query: String): IntRange? {
+    val needle = normalizeForSearch(query)
+    if (needle.isEmpty()) return null
+
+    val normalized = StringBuilder(text.length)
+    val starts = mutableListOf<Int>()
+    val ends = mutableListOf<Int>()
+    var inWhitespace = false
+
+    for (i in text.indices) {
+        val ch = text[i]
+        if (ch.isWhitespace()) {
+            if (normalized.isEmpty()) continue
+            if (!inWhitespace) {
+                normalized.append(' ')
+                starts.add(i)
+                ends.add(i + 1)
+                inWhitespace = true
+            } else {
+                ends[ends.lastIndex] = i + 1
+            }
+            continue
+        }
+        inWhitespace = false
+        if (ch in '\u0300'..'\u036F') {
+            if (ends.isNotEmpty()) {
+                ends[ends.lastIndex] = i + 1
+            }
+            continue
+        }
+        normalized.append((ACCENT_FOLD[ch] ?: ch).lowercaseChar())
+        starts.add(i)
+        ends.add(i + 1)
+    }
+
+    if (normalized.isNotEmpty() && normalized[normalized.lastIndex] == ' ') {
+        normalized.deleteAt(normalized.lastIndex)
+        starts.removeAt(starts.lastIndex)
+        ends.removeAt(ends.lastIndex)
+    }
+
+    val idx = normalized.indexOf(needle)
+    if (idx < 0) return null
+    return starts[idx] until ends[idx + needle.length - 1]
+}
+
 private val COMBINED = mapOf(
     ('a' to '\u0301') to 'á', ('A' to '\u0301') to 'Á',
     ('a' to '\u0308') to 'ä', ('A' to '\u0308') to 'Ä',

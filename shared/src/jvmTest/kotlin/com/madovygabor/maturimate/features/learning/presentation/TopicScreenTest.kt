@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.learning_parts_hint
 import maturimate.shared.generated.resources.learning_path_empty
+import maturimate.shared.generated.resources.learning_search_open
 import maturimate.shared.generated.resources.learning_step_done
 import maturimate.shared.generated.resources.learning_step_next
 import maturimate.shared.generated.resources.learning_topics_empty
@@ -106,7 +107,7 @@ class TopicScreenTest {
     }
 
     @Test
-    fun branchRendersSectionHeadersAndSearchHits() = runDesktopComposeUiTest {
+    fun branchRendersSectionHeadersAndSpotlightSearchDialog() = runDesktopComposeUiTest {
         Locale.setDefault(Locale.forLanguageTag("hu"))
         val branch = TopicLevel.Branch(
             title = "Irodalom",
@@ -133,9 +134,39 @@ class TopicScreenTest {
         }
 
         onNodeWithText("ROMANTIKA").assertIsDisplayed()
+        onNodeWithText("metafora").assertDoesNotExist()
+        runBlocking { onNodeWithContentDescription(getString(Res.string.learning_search_open)).performClick() }
         onNodeWithText("metafora").assertIsDisplayed()
         onNodeWithText("metafora").performClick()
         assertEquals(11L, pickedHit?.topicIds?.last())
+    }
+
+    @Test
+    fun subjectPartsDoesNotShowSearchFabEvenWithTopics() = runDesktopComposeUiTest {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val parts = TopicLevel.Branch(
+            title = null,
+            parentTitle = null,
+            topics = listOf(
+                TopicSummary(Topic(10, 1L, null, "Irodalom", null, 1), childTopics = 2, lessons = 2, steps = StepCount(0, 4)),
+            ),
+        )
+        setContent {
+            AppTheme {
+                TopicContent(
+                    state = TopicUiState.Ready(parts),
+                    subjectName = "Magyar",
+                    onBack = {},
+                    onTopicClick = {},
+                    onStepClick = {},
+                    onRetry = {},
+                    isSubjectParts = true,
+                )
+            }
+        }
+
+        onNodeWithText("Irodalom").assertIsDisplayed()
+        runBlocking { onNodeWithContentDescription(getString(Res.string.learning_search_open)).assertDoesNotExist() }
     }
 
     @Test
