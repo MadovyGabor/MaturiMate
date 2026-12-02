@@ -3,10 +3,12 @@ package com.madovygabor.maturimate.features.learning.presentation
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.madovygabor.maturimate.core.presentation.theme.AppTheme
+import com.madovygabor.maturimate.features.learning.domain.TopicSearchHit
 import com.madovygabor.maturimate.features.learning.domain.model.LearningUnit
 import com.madovygabor.maturimate.features.learning.domain.model.PathStep
 import com.madovygabor.maturimate.features.learning.domain.model.PracticeKind
@@ -98,9 +100,42 @@ class TopicScreenTest {
         // the card tells what the topic is about, what is in it and how far the student has got
         onNodeWithText("Hasonlat és metafora").assertIsDisplayed()
         onNodeWithText("2 lecke · 1 teszt").assertIsDisplayed()
-        onNodeWithText("1 / 3").assertIsDisplayed()
+        onNodeWithContentDescription("1 / 3 lépés kész").assertIsDisplayed()
         onNodeWithText("Szóképek").performClick()
         assertEquals(11L, opened)
+    }
+
+    @Test
+    fun branchRendersSectionHeadersAndSearchHits() = runDesktopComposeUiTest {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val branch = TopicLevel.Branch(
+            title = "Irodalom",
+            parentTitle = null,
+            topics = listOf(
+                TopicSummary(Topic(11, null, 10, "Petőfi Sándor", "Líra", 1, section = "Romantika"), lessons = 2, steps = StepCount(1, 3)),
+            ),
+        )
+        var pickedHit: TopicSearchHit? = null
+        setContent {
+            AppTheme {
+                TopicContent(
+                    state = TopicUiState.Ready(branch),
+                    subjectName = "Magyar",
+                    onBack = {},
+                    onTopicClick = {},
+                    onStepClick = {},
+                    onRetry = {},
+                    searchQuery = "meta",
+                    searchHits = listOf(TopicSearchHit(1L, listOf(10L, 11L), "Petőfi Sándor", "Irodalom", "metafora")),
+                    onSearchHitClick = { pickedHit = it },
+                )
+            }
+        }
+
+        onNodeWithText("ROMANTIKA").assertIsDisplayed()
+        onNodeWithText("metafora").assertIsDisplayed()
+        onNodeWithText("metafora").performClick()
+        assertEquals(11L, pickedHit?.topicIds?.last())
     }
 
     @Test

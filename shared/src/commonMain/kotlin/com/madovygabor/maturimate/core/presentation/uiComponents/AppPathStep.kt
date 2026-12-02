@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -44,8 +45,8 @@ import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.learning_step_locked
 import org.jetbrains.compose.resources.stringResource
 
-/** The look of a step of a learning path. A final test uses [TEST]. */
-enum class PathStepStyle { LESSON, MINI, TEST }
+/** The look of a step of a learning path: lesson, mini test, block test, or topic-end final test. */
+enum class PathStepStyle { LESSON, MINI, TEST, FINAL }
 
 enum class PathStepState { DONE, CURRENT, TODO }
 
@@ -103,15 +104,17 @@ fun AppPathStep(
             color = when (style) {
                 PathStepStyle.LESSON -> colors.surfaceContainerLow
                 PathStepStyle.MINI -> colors.tertiaryContainer
-                PathStepStyle.TEST -> colors.primaryContainer
+                PathStepStyle.TEST -> colors.secondaryContainer
+                PathStepStyle.FINAL -> colors.primaryContainer
             },
             contentColor = when (style) {
                 PathStepStyle.LESSON -> colors.onBackground
                 PathStepStyle.MINI -> colors.onTertiaryContainer
-                PathStepStyle.TEST -> colors.onPrimaryContainer
+                PathStepStyle.TEST -> colors.onSecondaryContainer
+                PathStepStyle.FINAL -> colors.onPrimaryContainer
             },
             border = if (state == PathStepState.CURRENT) BorderStroke(layout.borderThick, colors.primary)
-            else if (style == PathStepStyle.TEST) null
+            else if (style == PathStepStyle.TEST || style == PathStepStyle.FINAL) null
             else BorderStroke(layout.borderThin, colors.outlineVariant),
         ) {
             Column(
@@ -143,7 +146,7 @@ fun AppPathStep(
 private fun PathNode(style: PathStepStyle, state: PathStepState, size: Dp, halo: Dp) {
     val colors = MaterialTheme.colorScheme
     val layout = MaterialTheme.layout
-    val shape: Shape = if (style == PathStepStyle.TEST) MaterialTheme.shapes.medium else CircleShape
+    val shape: Shape = if (style == PathStepStyle.TEST || style == PathStepStyle.FINAL) MaterialTheme.shapes.medium else CircleShape
     val fill = when (state) {
         PathStepState.DONE -> colors.primary
         PathStepState.CURRENT -> MaterialTheme.extendedColors.brandGold
@@ -177,7 +180,8 @@ private fun PathNode(style: PathStepStyle, state: PathStepState, size: Dp, halo:
                 val icon = if (state == PathStepState.DONE) Icons.Rounded.Check else if (state == PathStepState.TODO) Icons.Rounded.Lock else when (style) {
                     PathStepStyle.LESSON -> Icons.AutoMirrored.Rounded.MenuBook
                     PathStepStyle.MINI -> Icons.Rounded.Quiz
-                    PathStepStyle.TEST -> Icons.Rounded.EmojiEvents
+                    PathStepStyle.TEST -> Icons.AutoMirrored.Rounded.FactCheck
+                    PathStepStyle.FINAL -> Icons.Rounded.EmojiEvents
                 }
                 Icon(
                     icon,

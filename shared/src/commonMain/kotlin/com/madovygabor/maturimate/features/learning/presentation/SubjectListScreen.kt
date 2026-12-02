@@ -26,6 +26,7 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppDelayedSpinn
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressCard
 import com.madovygabor.maturimate.core.presentation.uiComponents.CardProgress
+import com.madovygabor.maturimate.features.learning.domain.TopicSearchHit
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.presentation.label
 import maturimate.shared.generated.resources.Res
@@ -42,12 +43,23 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun SubjectListScreen(
     onSubjectClick: (CatalogSubject) -> Unit,
+    onSearchHitClick: (TopicSearchHit) -> Unit = {},
     viewModel: SubjectListViewModel = koinViewModel(),
 ) {
     // read again whenever the screen comes back, so progress made deeper in shows here
     LaunchedEffect(Unit) { viewModel.refresh() }
     val state by viewModel.state.collectAsState()
-    SubjectListContent(state, onSubjectClick, onRetry = viewModel::refresh)
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val searchHits by viewModel.searchHits.collectAsState()
+    SubjectListContent(
+        state = state,
+        onSubjectClick = onSubjectClick,
+        onRetry = viewModel::refresh,
+        searchQuery = searchQuery,
+        searchHits = searchHits,
+        onSearchQueryChange = viewModel::onSearchQueryChange,
+        onSearchHitClick = onSearchHitClick,
+    )
 }
 
 @Composable
@@ -55,6 +67,10 @@ fun SubjectListContent(
     state: SubjectListUiState,
     onSubjectClick: (CatalogSubject) -> Unit,
     onRetry: () -> Unit,
+    searchQuery: String = "",
+    searchHits: List<TopicSearchHit> = emptyList(),
+    onSearchQueryChange: (String) -> Unit = {},
+    onSearchHitClick: (TopicSearchHit) -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
@@ -83,6 +99,16 @@ fun SubjectListContent(
                 }
                 SubjectListUiState.Failed -> item(span = { GridItemSpan(maxLineSpan) }) { AppLoadError(onRetry) }
                 is SubjectListUiState.Ready -> {
+                    if (state.cards.any { it.progress != null }) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            TopicSearchSection(
+                                query = searchQuery,
+                                hits = searchHits,
+                                onQueryChange = onSearchQueryChange,
+                                onHitClick = onSearchHitClick,
+                            )
+                        }
+                    }
                     if (state.cards.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(Res.string.learning_subjects_empty), style = MaterialTheme.typography.bodyLarge)

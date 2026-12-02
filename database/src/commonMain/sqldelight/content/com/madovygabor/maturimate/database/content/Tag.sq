@@ -28,6 +28,14 @@ SELECT * FROM tag ORDER BY name;
 selectByTask:
 SELECT tag.* FROM tag JOIN task_tag USING (tag_id) WHERE task_tag.task_id = :taskId;
 
+selectTopicTags:
+SELECT DISTINCT task.topic_id, tag.name
+FROM task_tag
+JOIN task ON task.task_id = task_tag.task_id
+JOIN tag ON tag.tag_id = task_tag.tag_id
+WHERE task.is_active = 1
+ORDER BY task.topic_id, tag.name;
+
 insert:
 INSERT INTO tag VALUES ?;
 

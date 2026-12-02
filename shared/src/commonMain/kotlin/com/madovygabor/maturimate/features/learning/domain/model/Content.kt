@@ -24,6 +24,7 @@ data class Topic(
     val title: String,
     val description: String?,
     val orderIndex: Int,
+    val section: String? = null,
 )
 
 /** The kind of a practice unit: a short test after part of a lesson, the test of a topic, or a test over a parent topic. */

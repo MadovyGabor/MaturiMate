@@ -34,15 +34,15 @@ class RecentActivitiesTest {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
         learningUnitQueries.insert(Learning_unit(50, 10, "SUMMARY", "Szóképek", null, 3, 5, 10, 1, true, 0))
         learningUnitQueries.insertPage(Unit_page(50, 1, null))
         learningUnitQueries.insertBlock(Page_block(50, 1, 1, "PARAGRAPH", "Szöveg."))
         learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 2, true, 0))
         // tasks for practice rounds: 100 under "Szóképek" (Magyar), 200 under "Algebra" (Matematika)
         subjectQueries.insert(Subject(4, "MAT", "Matematika", "Matematika", "BOTH", null))
-        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true))
-        topicQueries.insert(Topic(20, 4, null, "Algebra", null, 1, true))
+        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true, null))
+        topicQueries.insert(Topic(20, 4, null, "Algebra", null, 1, true, null))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
         taskQueries.insert(Task(100, 11, 1, "Kérdés", null, 1, null, true, false, 0))
         taskQueries.insert(Task(200, 20, 1, "Kérdés", null, 1, null, true, false, 0))

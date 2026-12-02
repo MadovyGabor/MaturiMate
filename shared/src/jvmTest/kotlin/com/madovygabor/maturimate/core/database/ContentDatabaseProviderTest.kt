@@ -56,7 +56,7 @@ class ContentDatabaseProviderTest {
             val db = ContentDatabase(driver)
             db.taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "Multiple choice", "CHOICE", null))
             db.subjectQueries.insert(Subject(subjectId, "S$subjectId", "hu $subjectId", "sk $subjectId", "HU", null))
-            db.topicQueries.insert(Topic(subjectId * 10, subjectId, null, label, null, 1, true))
+            db.topicQueries.insert(Topic(subjectId * 10, subjectId, null, label, null, 1, true, null))
             driver.execute(null, "PRAGMA user_version = ${ContentDatabase.Schema.version}", 0)
         }
         val bytes = file.readBytes().also { file.delete() }

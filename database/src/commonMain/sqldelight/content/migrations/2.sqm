@@ -1,0 +1,2 @@
+-- ContentDatabase v2 -> v3: optional topic section label for inline visual grouping (W2).
+ALTER TABLE topic ADD COLUMN section TEXT;

@@ -68,7 +68,7 @@ class PostgresWriter(private val connection: Connection) {
         // parents come before their children (the loader reads the tree top-down)
         content.topics.forEach {
             t.topic.add(it.file.topicId, it.subjectId, it.parentTopicId, it.file.title, it.file.description,
-                it.file.orderIndex, it.file.isPublished)
+                it.file.orderIndex, it.file.isPublished, it.file.section)
         }
         content.summaries.forEach {
             t.learningUnit.add(it.learningUnitId, it.topicId, "SUMMARY", it.title, null,
@@ -315,7 +315,7 @@ class PostgresWriter(private val connection: Connection) {
         val tag = BufferedTable("tag", "tag_id", "tag_id", "name", "tag_type")
         val subject = BufferedTable("subject", "subject_id", "subject_id", "code", "name_hu", "name_sk", "track", "description")
         val topic = BufferedTable("topic", "topic_id", "topic_id", "subject_id", "parent_topic_id", "title", "description",
-            "order_index", "is_published")
+            "order_index", "is_published", "section")
         val learningUnit = BufferedTable("learning_unit", "learning_unit_id", "learning_unit_id", "topic_id", "unit_type",
             "title", "practice_kind", "estimated_minutes", "round_size", "xp_reward", "sort_order", "is_published")
         val task = BufferedTable("task", "task_id", "task_id", "topic_id", "task_format_id", "question_text", "explanation",

@@ -37,8 +37,8 @@ abstract class LearningViewModelTestBase {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
-        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
+        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true, null))
         learningUnitQueries.insert(Learning_unit(50, 11, "SUMMARY", "Lecke", null, 3, 5, 10, 1, true, 0))
         learningUnitQueries.insertPage(Unit_page(50, 1, null))
         learningUnitQueries.insertBlock(Page_block(50, 1, 1, "PARAGRAPH", "Szöveg"))

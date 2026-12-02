@@ -7,6 +7,8 @@ import com.madovygabor.maturimate.core.presentation.utils.UiText
 import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarController
 import com.madovygabor.maturimate.features.learning.domain.LearningCourse
 import com.madovygabor.maturimate.features.learning.domain.LearningError
+import com.madovygabor.maturimate.features.learning.domain.TopicSearch
+import com.madovygabor.maturimate.features.learning.domain.TopicSearchHit
 import com.madovygabor.maturimate.features.learning.domain.model.TopicLevel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,12 +37,20 @@ class TopicViewModel(
     private val target: TopicTarget,
     private val snackbarController: SnackbarController,
     contentEpoch: StateFlow<Long> = MutableStateFlow(0L),
+    private val topicSearch: TopicSearch? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<TopicUiState>(TopicUiState.Loading)
     val state: StateFlow<TopicUiState> = _state.asStateFlow()
 
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _searchHits = MutableStateFlow<List<TopicSearchHit>>(emptyList())
+    val searchHits: StateFlow<List<TopicSearchHit>> = _searchHits.asStateFlow()
+
     private var refreshJob: Job? = null
+    private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -73,6 +83,28 @@ class TopicViewModel(
                     if (result.error == LearningError.NOT_FOUND || _state.value !is TopicUiState.Ready) TopicUiState.Failed
                     else _state.value
             }
+            if (_searchQuery.value.trim().length >= TopicSearch.MIN_QUERY_LENGTH) {
+                runSearch(_searchQuery.value)
+            }
+        }
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _searchQuery.value = query
+        runSearch(query)
+    }
+
+    private fun runSearch(query: String) {
+        searchJob?.cancel()
+        if (topicSearch == null || query.trim().length < TopicSearch.MIN_QUERY_LENGTH) {
+            _searchHits.value = emptyList()
+            return
+        }
+        val subjectIds = (target as? TopicTarget.SubjectParts)?.let { setOf(it.subjectId) }
+        val branchTopicId = (target as? TopicTarget.Topic)?.topicId
+        searchJob = viewModelScope.launch {
+            val result = topicSearch.search(query, subjectIds = subjectIds, branchTopicId = branchTopicId)
+            if (result is OperationResult.Success) _searchHits.value = result.data
         }
     }
 }

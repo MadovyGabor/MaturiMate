@@ -15,6 +15,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.madovygabor.maturimate.core.presentation.navigation.Route
 import com.madovygabor.maturimate.core.presentation.navigation.rememberNavTransitions
+import com.madovygabor.maturimate.features.learning.domain.TopicSearchHit
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -67,6 +68,12 @@ fun LearningNavigation(
         if (backStack.size > 1) backStack.removeLastOrNull()
     }
 
+    fun openSearchHit(hit: TopicSearchHit) {
+        openedSubjectId = hit.subjectId
+        backStack.clear()
+        backStack.addAll(deepLinkRoutes(LearningDeepLink(hit.subjectId, hit.topicIds)))
+    }
+
     LaunchedEffect(deepLink) {
         if (deepLink == null) return@LaunchedEffect
         openedSubjectId = deepLink.subjectId
@@ -91,10 +98,13 @@ fun LearningNavigation(
         ),
         entryProvider = entryProvider {
             entry<Route.Main.Subject.Selection> {
-                SubjectListScreen(onSubjectClick = { subject ->
-                    openedSubjectId = subject.id
-                    backStack.add(Route.Main.Subject.Parts(subject.id))
-                })
+                SubjectListScreen(
+                    onSubjectClick = { subject ->
+                        openedSubjectId = subject.id
+                        backStack.add(Route.Main.Subject.Parts(subject.id))
+                    },
+                    onSearchHitClick = ::openSearchHit,
+                )
             }
             entry<Route.Main.Subject.Parts> { route ->
                 TopicScreen(
@@ -105,6 +115,7 @@ fun LearningNavigation(
                     onLessonClick = onOpenLesson,
                     onTestClick = onOpenTest,
                     onSignUp = onSignUp,
+                    onSearchHitClick = ::openSearchHit,
                 )
             }
             entry<Route.Main.Subject.Topic> { route ->
@@ -116,6 +127,7 @@ fun LearningNavigation(
                     onLessonClick = onOpenLesson,
                     onTestClick = onOpenTest,
                     onSignUp = onSignUp,
+                    onSearchHitClick = ::openSearchHit,
                 )
             }
         },

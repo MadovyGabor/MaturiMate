@@ -24,6 +24,9 @@ import com.madovygabor.maturimate.core.presentation.theme.spacing
 /** The progress shown at the bottom of an [AppProgressCard]: the bar and its value as text ("2 / 8"). */
 data class CardProgress(val fraction: Float, val label: String)
 
+/** Circular progress shown on the side of an [AppProgressCard] instead of a linear bar. */
+data class RingProgress(val done: Int, val total: Int, val description: String)
+
 /**
  * A big card of a list the student picks from: a subject, a part, a topic (docs/design-system/components/ProgressCard.md).
  * It shows the name, an optional line about it, what is in it, and how far the student has got.
@@ -31,6 +34,7 @@ data class CardProgress(val fraction: Float, val label: String)
  * @param subtitle A line under the name, for example what the part is about.
  * @param meta What is in it, for example "2 téma · 8 lépés".
  * @param progress The gold bar with its value as text; null when there is nothing to show yet.
+ * @param ring Optional circular progress shown beside the title instead of the linear bar.
  * @param tag A small label instead of the arrow, for example "Hamarosan"; the card then cannot be opened.
  * @param compact A smaller card for the topics inside a part: less padding and a smaller name.
  * @param onClick Opens it; null for a card that cannot be opened.
@@ -42,6 +46,7 @@ fun AppProgressCard(
     subtitle: String? = null,
     meta: String? = null,
     progress: CardProgress? = null,
+    ring: RingProgress? = null,
     tag: String? = null,
     onClick: (() -> Unit)? = null,
     compact: Boolean = false,
@@ -55,12 +60,15 @@ fun AppProgressCard(
             verticalArrangement = Arrangement.spacedBy(spacing.space2),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.space3)) {
-                Text(title, modifier = Modifier.weight(1f), style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.space1)) {
+                    Text(title, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall)
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    if (meta != null) Text(meta, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                if (ring != null) AppProgressRing(ring.done, ring.total, ring.description)
                 if (tag != null) AppTag(tag) else if (onClick != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
             }
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            if (meta != null) Text(meta, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            if (progress != null) {
+            if (progress != null && ring == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.space3)) {
                     // the gold bar always has its value as text beside it (design system)
                     Column(Modifier.weight(1f)) { AppProgressBar(progress.fraction, color = MaterialTheme.extendedColors.brandGold) }

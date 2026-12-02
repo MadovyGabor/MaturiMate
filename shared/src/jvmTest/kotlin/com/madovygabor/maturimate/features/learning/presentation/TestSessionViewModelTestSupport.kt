@@ -35,7 +35,7 @@ abstract class TestSessionViewModelTestBase {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
         taskFormatQueries.insert(Task_format(2, "TRUE_FALSE", "TF", "CHOICE", null))
         taskFormatQueries.insert(Task_format(3, "MATCHING", "M", "CHOICE", null))

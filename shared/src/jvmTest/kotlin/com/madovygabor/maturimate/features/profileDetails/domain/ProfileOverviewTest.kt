@@ -53,8 +53,8 @@ class ProfileOverviewTest {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
-        topicQueries.insert(Topic(20, 1, null, "Irodalom", null, 2, true))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
+        topicQueries.insert(Topic(20, 1, null, "Irodalom", null, 2, true, null))
         lesson(50, 10, "Szóképek", 1)
         learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 2, true, 0))
         lesson(60, 20, "Az ember tragédiája", 1)

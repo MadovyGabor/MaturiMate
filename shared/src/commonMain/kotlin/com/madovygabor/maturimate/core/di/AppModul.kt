@@ -35,6 +35,7 @@ import com.madovygabor.maturimate.features.learning.data.ContentRepositoryImpl
 import com.madovygabor.maturimate.features.learning.data.ProgressRepositoryImpl
 import com.madovygabor.maturimate.features.learning.domain.ContentRepository
 import com.madovygabor.maturimate.features.learning.domain.LearningCourse
+import com.madovygabor.maturimate.features.learning.domain.TopicSearch
 import com.madovygabor.maturimate.features.learning.domain.HomeOverview
 import com.madovygabor.maturimate.features.learning.domain.RecentActivities
 import com.madovygabor.maturimate.features.reminder.domain.ReminderSync
@@ -139,6 +140,7 @@ val sharedModule = module {
         val dispatcher = get<CoroutineDispatcher>(USER_DATABASE)
         LearningCourse(get(), get(), isGuest = { withContext(dispatcher) { localUser.isGuest() } })
     }
+    single { TopicSearch(get()) }
     // Study time per day, the daily goal and the streak; the goal and the time zone come from the profile
     single {
         val profile = get<UserProfileRepository>()
@@ -262,11 +264,11 @@ val sharedModule = module {
     viewModel { HistoryViewModel(get()) }
     viewModel {
         val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }
-        SubjectListViewModel(get(), get(), contentEpoch)
+        SubjectListViewModel(get(), get(), contentEpoch, getOrNull())
     }
     viewModel { (target: TopicTarget) ->
         val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }
-        TopicViewModel(get(), target, get(), contentEpoch)
+        TopicViewModel(get(), target, get(), contentEpoch, getOrNull())
     }
     viewModel { HomeViewModel(get(), getOrNull(), getOrNull()) }
     viewModel { (unitId: Long) -> LessonViewModel(unitId, get(), get(), get(), get()) }

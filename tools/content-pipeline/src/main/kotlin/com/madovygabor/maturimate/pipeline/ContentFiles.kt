@@ -48,6 +48,7 @@ data class TopicFile(
     val description: String? = null,
     @SerialName("order_index") val orderIndex: Int,
     @SerialName("is_published") val isPublished: Boolean = false,
+    val section: String? = null,
 )
 
 /** Where a task or a learning unit comes from. Checked by the importer, not imported. */

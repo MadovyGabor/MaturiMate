@@ -37,7 +37,7 @@ class ContentInstallerTest {
             db.taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "Multiple choice", "CHOICE", null))
             subjects.forEach {
                 db.subjectQueries.insert(Subject(it, "S$it", "hu $it", "sk $it", "HU", null))
-                db.topicQueries.insert(Topic(it * 10, it, null, "$label $it", null, 1, true))
+                db.topicQueries.insert(Topic(it * 10, it, null, "$label $it", null, 1, true, null))
             }
             driver.execute(null, "PRAGMA user_version = ${ContentDatabase.Schema.version}", 0)
         }
@@ -243,9 +243,9 @@ class ContentInstallerTest {
             trees.forEach { t ->
                 val task = t.unit + 1000
                 sql("INSERT INTO subject VALUES (${t.subject}, 'S${t.subject}', 'hu', 'sk', 'HU', NULL)")
-                sql("INSERT INTO topic VALUES (${t.root}, ${t.subject}, NULL, '$label root ${t.subject}', NULL, 1, 1)")
+                sql("INSERT INTO topic VALUES (${t.root}, ${t.subject}, NULL, '$label root ${t.subject}', NULL, 1, 1, NULL)")
                 val parent = if (danglingChild) 9999 else t.root
-                sql("INSERT INTO topic VALUES (${t.child}, NULL, $parent, '$label child ${t.subject}', NULL, 1, 1)")
+                sql("INSERT INTO topic VALUES (${t.child}, NULL, $parent, '$label child ${t.subject}', NULL, 1, 1, NULL)")
                 sql("INSERT INTO learning_unit VALUES (${t.unit}, ${t.child}, 'SUMMARY', '$label unit', NULL, 1, 5, 10, 1, 1, 0)")
                 sql("INSERT INTO task VALUES ($task, ${t.child}, 1, 'q', NULL, 1, NULL, 1, 0, 0)")
                 sql("INSERT INTO unit_task VALUES (${t.unit}, $task, 1, 1)")

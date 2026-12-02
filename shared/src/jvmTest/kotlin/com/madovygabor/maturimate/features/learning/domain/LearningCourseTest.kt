@@ -40,10 +40,10 @@ class LearningCourseTest {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
-        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true))
-        topicQueries.insert(Topic(12, null, 10, "Alakzatok", null, 2, true))
-        topicQueries.insert(Topic(13, null, 10, "Rejtett", null, 3, false))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
+        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true, null))
+        topicQueries.insert(Topic(12, null, 10, "Alakzatok", null, 2, true, null))
+        topicQueries.insert(Topic(13, null, 10, "Rejtett", null, 3, false, null))
         lesson(50, 11, 1)
         practice(51, 11, 2, "MINI")
         practice(52, 11, 3, "TOPIC")
@@ -217,5 +217,19 @@ class LearningCourseTest {
         assertEquals(StepState.DONE, after.steps.first().state)
         assertEquals(StepState.SIGN_UP, after.steps[1].state)
         assertTrue(after.steps.none { it.state == StepState.CURRENT })
+    }
+
+    @Test
+    fun multiBlockTopicMarksOnlyFinalTopicTestAsFinalTest() = runBlocking {
+        // single TOPIC test in topic 11 stays TOPIC_TEST
+        val single = course().topic(11).data() as TopicLevel.Path
+        assertEquals(StepKind.TOPIC_TEST, single.steps.last().kind)
+
+        // adding a second TOPIC test after it promotes the last one to FINAL_TEST
+        database.learningUnitQueries.insert(Learning_unit(54, 11, "SUMMARY", "Második", null, 3, 5, 10, 4, true, 0))
+        database.learningUnitQueries.insert(Learning_unit(55, 11, "PRACTICE", "Záró teszt", "TOPIC", 5, 10, 10, 5, true, 0))
+        val multi = course().topic(11).data() as TopicLevel.Path
+        assertEquals(StepKind.TOPIC_TEST, multi.steps[2].kind)
+        assertEquals(StepKind.FINAL_TEST, multi.steps.last().kind)
     }
 }

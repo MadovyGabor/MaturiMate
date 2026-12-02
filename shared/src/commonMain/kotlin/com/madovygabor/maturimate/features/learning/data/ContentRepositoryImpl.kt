@@ -103,6 +103,11 @@ class ContentRepositoryImpl(
         }
     }
 
+    override suspend fun topicTags(): OperationResult<Map<Long, List<String>>, LearningError> = read { db ->
+        db.tagQueries.selectTopicTags().executeAsList()
+            .groupBy({ it.topic_id }, { it.name })
+    }
+
     /** A lesson also reads its pages and their blocks. */
     private fun Learning_unit.toDomain(db: ContentDatabase): LearningUnit {
         if (unit_type != "SUMMARY") return toDomain()

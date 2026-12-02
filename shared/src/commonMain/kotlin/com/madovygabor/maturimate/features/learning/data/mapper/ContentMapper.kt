@@ -49,6 +49,7 @@ fun TopicRow.toDomain() = Topic(
     title = title,
     description = description,
     orderIndex = order_index.toInt(),
+    section = section,
 )
 
 /** Pages of one lesson, in page order; every page holds the blocks of its number in block order. */

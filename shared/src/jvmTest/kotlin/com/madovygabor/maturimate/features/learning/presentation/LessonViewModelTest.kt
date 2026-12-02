@@ -43,7 +43,7 @@ class LessonViewModelTest {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
         learningUnitQueries.insert(Learning_unit(50, 10, "SUMMARY", "Szóképek", null, 3, 5, 10, 1, true, 0))
         learningUnitQueries.insertPage(Unit_page(50, 1, "Mi a szókép?"))
         learningUnitQueries.insertBlock(Page_block(50, 1, 1, "PARAGRAPH", "Rövid szöveg."))

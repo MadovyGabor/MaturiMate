@@ -44,10 +44,10 @@ class ReviewListTest {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
         (11L..18L).forEach { topic ->
-            topicQueries.insert(Topic(topic, null, 10, "Téma $topic", null, topic, topic != 18L))
+            topicQueries.insert(Topic(topic, null, 10, "Téma $topic", null, topic, topic != 18L, null))
             learningUnitQueries.insert(Learning_unit(topic * 10, topic, "SUMMARY", "Lecke", null, 3, 5, 10, 1, true, 0))
             learningUnitQueries.insertPage(Unit_page(topic * 10, 1, null))
             learningUnitQueries.insertBlock(Page_block(topic * 10, 1, 1, "PARAGRAPH", "Szöveg"))

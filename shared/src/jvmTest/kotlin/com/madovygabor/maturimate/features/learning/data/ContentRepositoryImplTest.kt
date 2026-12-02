@@ -37,9 +37,9 @@ class ContentRepositoryImplTest {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Stilisztika", null, 1, true))
-        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true))
-        topicQueries.insert(Topic(12, null, 10, "Rejtett", null, 2, false))
+        topicQueries.insert(Topic(10, 1, null, "Stilisztika", null, 1, true, null))
+        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true, null))
+        topicQueries.insert(Topic(12, null, 10, "Rejtett", null, 2, false, null))
         taskFormatQueries.insert(Task_format(1, "MATCHING", "Matching", "CHOICE", null))
         taskFormatQueries.insert(Task_format(2, "GAP_FILL", "Gap fill", "TEXT", null))
         taskFormatQueries.insert(Task_format(3, "TRUE_FALSE", "True or false", "CHOICE", null))
@@ -181,7 +181,7 @@ class ContentRepositoryImplTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
         ).apply {
             subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-            topicQueries.insert(Topic(10, 1, null, "Stilisztika", null, 1, true))
+            topicQueries.insert(Topic(10, 1, null, "Stilisztika", null, 1, true, null))
             taskFormatQueries.insert(Task_format(1, "TRUE_FALSE", "TF", "CHOICE", null))
             (1L..520L).forEach { id ->
                 taskQueries.insert(Task(id, 10, 1, "Q$id", null, 1, null, true, false, 0))

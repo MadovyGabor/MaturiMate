@@ -152,14 +152,21 @@ class LearningCourse(
         if (done.isNotEmpty() && isGuest()) StepState.SIGN_UP else StepState.CURRENT
 
     private fun steps(units: List<LearningUnit>, done: Set<Long>, current: StepState): List<PathStep> {
+        val sorted = units.sortedBy { it.sortOrder }
+        val topicTestCount = sorted.count { it is LearningUnit.Practice && it.kind == PracticeKind.TOPIC }
         var currentTaken = false
-        return units.sortedBy { it.sortOrder }.map { unit ->
+        return sorted.mapIndexed { index, unit ->
             val state = when {
                 unit.id in done -> StepState.DONE
                 !currentTaken -> current.also { currentTaken = true }
                 else -> StepState.TODO
             }
-            PathStep(unit, kindOf(unit), state)
+            val isTopicEndFinal = index == sorted.lastIndex &&
+                topicTestCount >= 2 &&
+                unit is LearningUnit.Practice &&
+                unit.kind == PracticeKind.TOPIC
+            val kind = if (isTopicEndFinal) StepKind.FINAL_TEST else kindOf(unit)
+            PathStep(unit, kind, state)
         }
     }
 

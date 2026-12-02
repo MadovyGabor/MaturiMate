@@ -56,6 +56,8 @@ interface ContentRepository {
     suspend fun task(taskId: Long): OperationResult<Task, LearningError>
     /** Bulk-loads tasks for the requested [taskIds] in a single database read lock, preserving available order. */
     suspend fun tasks(taskIds: List<Long>): OperationResult<List<Task>, LearningError>
+    /** Distinct active tag names per topic, joined via `task_tag -> task.topic_id`. */
+    suspend fun topicTags(): OperationResult<Map<Long, List<String>>, LearningError> = OperationResult.Success(emptyMap())
 }
 
 /** The local user's progress. Holds no rules: grading, unlocking and repetition are decided by use cases. */

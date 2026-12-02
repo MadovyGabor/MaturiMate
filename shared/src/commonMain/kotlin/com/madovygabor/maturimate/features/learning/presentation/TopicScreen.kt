@@ -1,15 +1,21 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -20,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.motion
@@ -51,6 +59,8 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressCard
 import com.madovygabor.maturimate.core.presentation.uiComponents.CardProgress
 import com.madovygabor.maturimate.core.presentation.uiComponents.PathStepState
 import com.madovygabor.maturimate.core.presentation.uiComponents.PathStepStyle
+import com.madovygabor.maturimate.core.presentation.uiComponents.RingProgress
+import com.madovygabor.maturimate.features.learning.domain.TopicSearchHit
 import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.learning.domain.model.LearningUnit
 import com.madovygabor.maturimate.features.learning.domain.model.PathStep
@@ -68,6 +78,7 @@ import maturimate.shared.generated.resources.learning_part_meta
 import maturimate.shared.generated.resources.learning_parts_hint
 import maturimate.shared.generated.resources.learning_parts_title
 import maturimate.shared.generated.resources.learning_path_empty
+import maturimate.shared.generated.resources.learning_ring_description
 import maturimate.shared.generated.resources.learning_steps_fraction
 import maturimate.shared.generated.resources.learning_topic_meta
 import maturimate.shared.generated.resources.learning_topics_empty
@@ -95,11 +106,14 @@ fun TopicScreen(
     onTestClick: (Long) -> Unit,
     /** The sign-up step of a guest opens the account screen. */
     onSignUp: () -> Unit = {},
+    onSearchHitClick: (TopicSearchHit) -> Unit = {},
     viewModel: TopicViewModel = koinViewModel(key = target.toString()) { parametersOf(target) },
 ) {
     // read again whenever the screen comes back, so progress made deeper in shows here
     LaunchedEffect(Unit) { viewModel.refresh() }
     val state by viewModel.state.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val searchHits by viewModel.searchHits.collectAsState()
     TopicContent(
         state = state,
         subjectName = subject?.let { stringResource(it.label) },
@@ -121,6 +135,13 @@ fun TopicScreen(
         },
         onRetry = viewModel::refresh,
         isSubjectParts = target is TopicTarget.SubjectParts,
+        searchQuery = searchQuery,
+        searchHits = searchHits,
+        onSearchQueryChange = viewModel::onSearchQueryChange,
+        onSearchHitClick = {
+            viewModel.dismissNotice()
+            onSearchHitClick(it)
+        },
     )
 }
 
@@ -133,6 +154,10 @@ fun TopicContent(
     onStepClick: (PathStep) -> Unit,
     onRetry: () -> Unit,
     isSubjectParts: Boolean = false,
+    searchQuery: String = "",
+    searchHits: List<TopicSearchHit> = emptyList(),
+    onSearchQueryChange: (String) -> Unit = {},
+    onSearchHitClick: (TopicSearchHit) -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
@@ -179,8 +204,42 @@ fun TopicContent(
                             )
                         }
                     } else {
-                        items(level.topics, key = { it.topic.id }) { summary ->
-                            TopicRow(summary, compact = columns == 1 && level.title != null, onClick = { onTopicClick(summary) })
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            TopicSearchSection(
+                                query = searchQuery,
+                                hits = searchHits,
+                                onQueryChange = onSearchQueryChange,
+                                onHitClick = onSearchHitClick,
+                            )
+                        }
+                        val hasSections = level.topics.any { it.topic.section != null }
+                        if (!hasSections) {
+                            items(level.topics, key = { it.topic.id }) { summary ->
+                                TopicRow(
+                                    summary,
+                                    compact = columns == 1 && level.title != null,
+                                    useRing = level.title != null,
+                                    onClick = { onTopicClick(summary) },
+                                )
+                            }
+                        } else {
+                            val grouped = linkedMapOf<String?, MutableList<TopicSummary>>()
+                            level.topics.forEach { grouped.getOrPut(it.topic.section) { mutableListOf() }.add(it) }
+                            grouped.forEach { (section, sectionTopics) ->
+                                if (section != null) {
+                                    item(key = "section_$section", span = { GridItemSpan(maxLineSpan) }) {
+                                        TopicSectionHeader(section)
+                                    }
+                                }
+                                items(sectionTopics, key = { it.topic.id }) { summary ->
+                                    TopicRow(
+                                        summary,
+                                        compact = columns == 1 && level.title != null,
+                                        useRing = level.title != null,
+                                        onClick = { onTopicClick(summary) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -234,7 +293,12 @@ fun TopicContent(
                         }
                     } else {
                         itemsIndexed(level.steps, key = { _, step -> step.unit.id }) { index, step ->
-                            Step(step, isFirst = index == 0, isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
+                            Column(Modifier.fillMaxWidth()) {
+                                Step(step, isFirst = index == 0, isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
+                                if (step.kind == StepKind.TOPIC_TEST && index < level.steps.lastIndex) {
+                                    PathBlockDivider(done = step.state == StepState.DONE)
+                                }
+                            }
                         }
                     }
                 }
@@ -271,7 +335,8 @@ private fun Step(step: PathStep, isFirst: Boolean, isLast: Boolean, onClick: () 
         style = when (step.kind) {
             StepKind.LESSON -> PathStepStyle.LESSON
             StepKind.MINI_TEST -> PathStepStyle.MINI
-            StepKind.TOPIC_TEST, StepKind.FINAL_TEST -> PathStepStyle.TEST
+            StepKind.TOPIC_TEST -> PathStepStyle.TEST
+            StepKind.FINAL_TEST -> PathStepStyle.FINAL
         },
         state = when (step.state) {
             StepState.DONE -> PathStepState.DONE
@@ -292,9 +357,52 @@ private fun Step(step: PathStep, isFirst: Boolean, isLast: Boolean, onClick: () 
     )
 }
 
+/** Inline section header breaking up long flat topic lists (W2). */
+@Composable
+private fun TopicSectionHeader(title: String) {
+    val spacing = MaterialTheme.spacing
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = spacing.space3, bottom = spacing.space1),
+        verticalArrangement = Arrangement.spacedBy(spacing.space2),
+    ) {
+        Text(
+            title.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+        )
+        HorizontalDivider(color = colors.outlineVariant)
+    }
+}
+
+/** Visual divider between blocks of a long learning path, keeping the vertical path line continuous. */
+@Composable
+private fun PathBlockDivider(done: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val layout = MaterialTheme.layout
+    val spacing = MaterialTheme.spacing
+    val lineColor = if (done) MaterialTheme.extendedColors.brandGold else colors.surfaceContainerHighest
+    Row(
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.width(layout.pathNode + spacing.space2).fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.fillMaxHeight().width(layout.pathLine).background(lineColor))
+        }
+        HorizontalDivider(
+            modifier = Modifier.weight(1f).padding(start = spacing.space3, top = spacing.space3, bottom = spacing.space3),
+            color = colors.outlineVariant,
+        )
+    }
+}
+
 /** A part or a topic of a list: its name, what it is about, what is in it and how far the student has got. */
 @Composable
-private fun TopicRow(summary: TopicSummary, compact: Boolean, onClick: () -> Unit) {
+private fun TopicRow(summary: TopicSummary, compact: Boolean, useRing: Boolean, onClick: () -> Unit) {
+    val fractionLabel = stringResource(Res.string.learning_steps_fraction, summary.steps.done, summary.steps.total)
     AppProgressCard(
         title = summary.topic.title,
         // the topics inside a part are a plain list: the name and how far the student has got
@@ -304,7 +412,16 @@ private fun TopicRow(summary: TopicSummary, compact: Boolean, onClick: () -> Uni
             summary.childTopics > 0 -> stringResource(Res.string.learning_part_meta, summary.childTopics, summary.steps.total)
             else -> stringResource(Res.string.learning_topic_meta, summary.lessons, summary.tests)
         },
-        progress = CardProgress(summary.steps.fraction, stringResource(Res.string.learning_steps_fraction, summary.steps.done, summary.steps.total)),
+        progress = if (useRing) null else CardProgress(summary.steps.fraction, fractionLabel),
+        ring = if (useRing) {
+            RingProgress(
+                done = summary.steps.done,
+                total = summary.steps.total,
+                description = stringResource(Res.string.learning_ring_description, summary.steps.done, summary.steps.total),
+            )
+        } else {
+            null
+        },
         onClick = onClick,
         compact = compact,
     )

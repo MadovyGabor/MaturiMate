@@ -108,7 +108,7 @@ class SqliteExporter {
         content.topics.forEach {
             db.topicQueries.insert(
                 Topic(it.file.topicId, it.subjectId, it.parentTopicId, it.file.title, it.file.description,
-                    it.file.orderIndex.toLong(), it.file.isPublished)
+                    it.file.orderIndex.toLong(), it.file.isPublished, it.file.section)
             )
         }
         content.summaries.forEach {

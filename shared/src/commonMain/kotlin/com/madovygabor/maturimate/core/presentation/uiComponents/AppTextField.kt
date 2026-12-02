@@ -79,6 +79,8 @@ fun AppTextField(
      */
     passwordShown: Boolean? = null,
     onPasswordShownChange: ((Boolean) -> Unit)? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingAction: (@Composable () -> Unit)? = null,
 ) {
     var ownShown by rememberSaveable { mutableStateOf(false) }
     val shown = passwordShown ?: ownShown
@@ -114,6 +116,7 @@ fun AppTextField(
         singleLine = true,
         enabled = enabled,
         readOnly = readOnly,
+        leadingIcon = leadingIcon,
         trailingIcon = when {
             password -> {
                 {
@@ -135,7 +138,7 @@ fun AppTextField(
                     )
                 }
             }
-            else -> null
+            else -> trailingAction
         },
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else if (code) KeyboardType.Number else keyboardType, imeAction = imeAction),
         keyboardActions = if (onImeAction != null) KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() }, onGo = { onImeAction() }) else KeyboardActions.Default,

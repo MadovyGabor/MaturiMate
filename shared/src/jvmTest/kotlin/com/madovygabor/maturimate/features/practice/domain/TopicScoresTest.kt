@@ -37,10 +37,10 @@ class TopicScoresTest {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
         (11L..20L).forEach { topic ->
-            topicQueries.insert(Topic(topic, null, 10, "Téma $topic", null, topic, topic != 19L))
+            topicQueries.insert(Topic(topic, null, 10, "Téma $topic", null, topic, topic != 19L, null))
             learningUnitQueries.insert(Learning_unit(topic * 10, topic, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 1, true, 0))
             val tasks = if (topic == 20L) 0L..2L else if (topic == 11L) 0L..5L else 0L..4L
             tasks.forEach { n ->

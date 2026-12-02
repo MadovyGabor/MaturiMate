@@ -43,10 +43,10 @@ class MistakesTest {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true))
-        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true))
-        topicQueries.insert(Topic(12, null, 10, "Alakzatok", null, 2, true))
-        topicQueries.insert(Topic(13, null, 10, "Rejtett", null, 3, false))
+        topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
+        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true, null))
+        topicQueries.insert(Topic(12, null, 10, "Alakzatok", null, 2, true, null))
+        topicQueries.insert(Topic(13, null, 10, "Rejtett", null, 3, false, null))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
         practice(51, 11, 100, 101, 102, 103)
         practice(61, 12, 110)

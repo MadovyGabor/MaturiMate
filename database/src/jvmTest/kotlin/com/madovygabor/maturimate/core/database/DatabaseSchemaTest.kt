@@ -34,8 +34,8 @@ class DatabaseSchemaTest {
 
     private fun ContentDatabase.insertSampleUnit() {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar nyelv és irodalom", "Maďarský jazyk a literatúra", "HU", null))
-        topicQueries.insert(Topic(10, 1, null, "Stilisztika", null, 1, true))
-        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true))
+        topicQueries.insert(Topic(10, 1, null, "Stilisztika", null, 1, true, null))
+        topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true, null))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "Multiple choice", "CHOICE", null))
         taskQueries.insert(Task(100, 11, 1, "Melyik szókép?", null, 1, null, true, false, 0))
         taskQueries.insertOption(Task_option(1000, 100, "ANSWER", "A", "metafora", null))
