@@ -184,7 +184,7 @@ class LessonScreenTest {
                     Res.string.lesson_page_meta,
                     getString(Res.string.lesson_page_position, 2, 3),
                     getString(Res.string.lesson_minutes, 1),
-                ).uppercase()
+                )
             }
         ).assertIsDisplayed()
 
