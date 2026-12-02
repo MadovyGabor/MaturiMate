@@ -3,10 +3,12 @@ package com.madovygabor.maturimate.features.learning.presentation
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.madovygabor.maturimate.core.presentation.theme.AppTheme
 import com.madovygabor.maturimate.features.learning.domain.TopicSearchHit
 import com.madovygabor.maturimate.features.learning.domain.model.LearningUnit
@@ -31,6 +33,7 @@ import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class TopicScreenTest {
@@ -47,7 +50,7 @@ class TopicScreenTest {
         LearningUnit.Practice(id, 11, title, 2, kind, roundSize = 3, xpReward = 10, sortOrder = id.toInt())
 
     @Test
-    fun pathShowsTheStepsWithTheirState() = runDesktopComposeUiTest {
+    fun pathShowsTheStepsWithTheirState() = runDesktopComposeUiTest(width = 412, height = 915) {
         Locale.setDefault(Locale.forLanguageTag("hu"))
         val path = TopicLevel.Path(
             title = "Szóképek",
@@ -74,10 +77,22 @@ class TopicScreenTest {
 
         onNodeWithText("Szóképek").assertIsEnabled()
         onNodeWithText("Nyelvtan").assertIsEnabled()
-        // one step is done, one is next, one is still ahead
-        runBlocking {
-            onNodeWithText(getString(Res.string.learning_step_done)).assertIsEnabled()
-            onNodeWithText(getString(Res.string.learning_step_next)).assertIsEnabled()
+        // every step title, state tag, and meta must be displayed with non-zero height
+        val expectedTexts = runBlocking {
+            listOf(
+                "Mi a szókép?",
+                "Mini teszt",
+                "Témazáró",
+                getString(Res.string.learning_step_done),
+                getString(Res.string.learning_step_next),
+                "Lecke · 3 perc",
+            )
+        }
+        expectedTexts.forEach { text ->
+            val node = onNodeWithText(text)
+            node.assertIsDisplayed()
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue(bounds.bottom - bounds.top > 0.dp, "Expected '$text' to have non-zero height, was ${bounds.bottom - bounds.top}")
         }
         onNodeWithText("Mini teszt").performClick()
         assertEquals(1, clicked)

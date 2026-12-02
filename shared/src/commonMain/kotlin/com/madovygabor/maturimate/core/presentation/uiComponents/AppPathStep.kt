@@ -2,6 +2,7 @@ package com.madovygabor.maturimate.core.presentation.uiComponents
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -9,8 +10,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -70,7 +69,6 @@ enum class PathStepState { DONE, CURRENT, TODO }
  * @param isFirst The line starts at the node.
  * @param isLast The line ends at the node.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppPathStep(
     style: PathStepStyle,
@@ -125,7 +123,7 @@ fun AppPathStep(
                 .clip(MaterialTheme.shapes.medium)
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = LocalIndication.current,
                     role = Role.Button,
                     onClick = onClick,
                 )
@@ -149,15 +147,14 @@ fun AppPathStep(
                 ),
                 verticalArrangement = Arrangement.spacedBy(spacing.space1),
             ) {
-                FlowRow(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.space2),
-                    verticalArrangement = Arrangement.spacedBy(spacing.space1),
-                    itemVerticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         title,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f),
                         style = if (style == PathStepStyle.MINI) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                     )
                     if (stateLabel != null) AppTag(stateLabel, style = if (state == PathStepState.DONE) TagStyle.SUCCESS else TagStyle.HIGHLIGHT)
