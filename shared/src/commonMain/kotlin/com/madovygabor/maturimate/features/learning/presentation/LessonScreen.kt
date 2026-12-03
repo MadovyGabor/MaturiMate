@@ -56,10 +56,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.madovygabor.maturimate.core.presentation.theme.AppTheme
 import com.madovygabor.maturimate.core.presentation.theme.extendedTypography
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
@@ -432,4 +434,55 @@ private fun Contents(state: LessonUiState.Ready, onGoTo: (Int) -> Unit, modifier
             }
         }
     }
+}
+
+@Composable
+private fun LessonPreviewContent() {
+    val pages = listOf(
+        LessonPage(
+            title = "A költői képek",
+            blocks = listOf(
+                LessonBlock(
+                    type = BlockType.PARAGRAPH,
+                    text = "A **szókép** (más néven *trópus*) két dolog közötti hasonlóságon vagy érintkezésen alapuló jelentésátvitel.",
+                ),
+                LessonBlock(
+                    type = BlockType.EXAMPLE,
+                    text = "„A szerelem sötét verem.” — A **metafora** azonosítással kapcsolja össze a két fogalmat.",
+                ),
+                LessonBlock(
+                    type = BlockType.TIP,
+                    text = "Érettségin figyelj rá, hogy a **hasonlatban** mindig van kötőszó (*mint*), a metaforában nincs.",
+                ),
+            ),
+        ),
+        LessonPage(title = "A metafora és az allegória", blocks = emptyList()),
+        LessonPage(title = "Összefoglalás", blocks = emptyList()),
+    )
+    LessonContent(
+        state = LessonUiState.Ready(
+            title = "Szóképek és alakzatok",
+            pages = pages,
+            index = 0,
+            nextTest = 2L,
+        ),
+        onClose = {},
+        onNext = {},
+        onPrevious = {},
+        onGoTo = {},
+        onFinish = {},
+        onRetry = {},
+    )
+}
+
+@Composable
+@Preview
+private fun LessonLightPreview() {
+    AppTheme(darkTheme = false) { LessonPreviewContent() }
+}
+
+@Composable
+@Preview
+private fun LessonDarkPreview() {
+    AppTheme(darkTheme = true) { LessonPreviewContent() }
 }

@@ -48,9 +48,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.madovygabor.maturimate.core.presentation.theme.AppTheme
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import com.madovygabor.maturimate.core.presentation.theme.motion
@@ -61,9 +63,15 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppDelayedSpinn
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppDialog
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressBar
+import com.madovygabor.maturimate.features.learning.domain.Answer
+import com.madovygabor.maturimate.features.learning.domain.AnswerResult
+import com.madovygabor.maturimate.features.learning.domain.RoundEntry
+import com.madovygabor.maturimate.features.learning.domain.RoundKind
+import com.madovygabor.maturimate.features.learning.domain.model.KeySlot
 import com.madovygabor.maturimate.features.learning.domain.model.OptionRole
 import com.madovygabor.maturimate.features.learning.domain.model.Task
 import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
+import com.madovygabor.maturimate.features.learning.domain.model.TaskOption
 import com.madovygabor.maturimate.features.learning.presentation.TestSessionViewModel
 import com.madovygabor.maturimate.features.learning.presentation.TestUiState
 import maturimate.shared.generated.resources.Res
@@ -343,4 +351,78 @@ private fun TopBar(state: TestUiState.Ready, onClose: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private fun previewSampleTask(): Task = Task(
+    id = 1L,
+    topicId = 1L,
+    format = TaskFormat.MC_SINGLE,
+    questionText = "Melyik szókép azonosít két dolgot kötőszó nélkül?",
+    explanation = "A metafora névátvitel, amely hasonlóságon alapul, kötőszó nélkül.",
+    maxPoints = 1,
+    answerWordLimit = null,
+    isActive = true,
+    options = listOf(
+        TaskOption("A", "Hasonlat", OptionRole.ANSWER, why = "A hasonlatban mindig van kötőszó (pl. mint)."),
+        TaskOption("B", "Metafora", OptionRole.ANSWER),
+        TaskOption("C", "Alliteráció", OptionRole.ANSWER, why = "Az alliteráció hangalakzat, nem szókép."),
+    ),
+    key = listOf(KeySlot(1, "B", null)),
+    acceptedAnswers = emptyList(),
+    attachments = emptyList(),
+)
+
+@Composable
+private fun TestQuestionPreviewContent() {
+    val task = previewSampleTask()
+    TestContent(
+        state = TestUiState.Ready(
+            title = "Villámteszt",
+            tasks = listOf(task, task),
+            index = 0,
+            choices = mapOf(1 to "A"),
+            result = AnswerResult(mapOf(1 to false)),
+        ),
+        actions = TestActions(),
+    )
+}
+
+@Composable
+private fun TestResultPreviewContent() {
+    val task = previewSampleTask()
+    TestContent(
+        state = TestUiState.Result(
+            title = "Villámteszt",
+            entries = listOf(
+                RoundEntry(task, Answer.Choice(mapOf(1 to "B")), AnswerResult(mapOf(1 to true)), 1, 1),
+                RoundEntry(task, Answer.Choice(mapOf(1 to "A")), AnswerResult(mapOf(1 to false)), 0, 1),
+            ),
+            kind = RoundKind.TEST,
+        ),
+        actions = TestActions(),
+    )
+}
+
+@Composable
+@Preview
+private fun TestQuestionLightPreview() {
+    AppTheme(darkTheme = false) { TestQuestionPreviewContent() }
+}
+
+@Composable
+@Preview
+private fun TestQuestionDarkPreview() {
+    AppTheme(darkTheme = true) { TestQuestionPreviewContent() }
+}
+
+@Composable
+@Preview
+private fun TestResultLightPreview() {
+    AppTheme(darkTheme = false) { TestResultPreviewContent() }
+}
+
+@Composable
+@Preview
+private fun TestResultDarkPreview() {
+    AppTheme(darkTheme = true) { TestResultPreviewContent() }
 }

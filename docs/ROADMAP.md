@@ -301,6 +301,7 @@ Branch: `chore/review-and-refinement`, one branch for the whole milestone; every
 **Part 2: learning**
 
 * [ ] **13.6. S6 Subjects and the path.**
+* [ ] **13.6a. Subjects tab on Navigation 3 scenes:** replace the screen-level responsive branching (`TwoPaneSubjectList`, `SubjectDetailPane`, the side panel of `TopicPathScreen`) with a custom `LearningTwoPaneSceneStrategy` and the scene's `SubjectPartChrome` in `LearningNavigation`, keeping the three routes (`Selection`, `Parts`, `Topic`) and moving the selection out of `SubjectListViewModel`, so a change of width across `breakpoint-expanded` (840 dp) keeps the state and never leaves a stretched phone screen. Code and tests done (2026-12-03); open: the manual check on desktop (drag across 840 dp, 840 × 600, font scale 2, dark mode, reduced motion) and on an Android tablet. Plan: `llm/outputs/nav3-scenes-plan.md`.
 * [ ] **13.7. S7 The lesson.**
 * [ ] **13.8. S8 The task formats.**
 * [ ] **13.9. S9 Test rounds and results** (S8 and S9 may be taken together).

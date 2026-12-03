@@ -67,7 +67,7 @@ class LearningCourse(
         course.subjects.map { subject ->
             val parts = course.rootsOf(subject.id)
             val steps = parts.fold(StepCount.ZERO) { sum, part -> sum + count(course, part, done) }
-            SubjectProgress(subject.id, subject.code, parts.size, steps)
+            SubjectProgress(subject.id, subject.code, parts.size, steps, parts.firstOrNull()?.id)
         }
     }
 
@@ -99,11 +99,14 @@ class LearningCourse(
      * not passed comes up again, and when the end is reached the search goes on from the beginning. Empty when
      * everything is done.
      */
-    suspend fun nextStep(afterUnitId: Long? = null): OperationResult<ContinueTarget?, LearningError> = guarded {
+    suspend fun nextStep(
+        afterUnitId: Long? = null,
+        subjectId: Long? = null,
+    ): OperationResult<ContinueTarget?, LearningError> = guarded {
         val done = completedUnits()
         val course = index()
         val steps = mutableListOf<ContinueTarget>()
-        for (subject in course.subjects) {
+        for (subject in course.subjects.filter { subjectId == null || it.id == subjectId }) {
             for (part in course.rootsOf(subject.id)) collectSteps(course, subject.id, part, listOf(part.id), steps)
         }
         val start = steps.indexOfFirst { it.unit.id == afterUnitId }.coerceAtLeast(0)

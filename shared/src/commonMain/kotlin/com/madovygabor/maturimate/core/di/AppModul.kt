@@ -45,6 +45,7 @@ import com.madovygabor.maturimate.features.learning.domain.TestRecorder
 import com.madovygabor.maturimate.features.learning.presentation.HomeViewModel
 import com.madovygabor.maturimate.features.learning.presentation.LessonViewModel
 import com.madovygabor.maturimate.features.learning.presentation.SubjectListViewModel
+import com.madovygabor.maturimate.features.learning.presentation.SubjectPartsChromeViewModel
 import com.madovygabor.maturimate.features.learning.presentation.TestSessionViewModel
 import com.madovygabor.maturimate.features.learning.presentation.TopicTarget
 import com.madovygabor.maturimate.features.learning.presentation.TopicViewModel
@@ -265,6 +266,10 @@ val sharedModule = module {
     viewModel {
         val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }
         SubjectListViewModel(get(), get(), contentEpoch)
+    }
+    viewModel {
+        val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }
+        SubjectPartsChromeViewModel(get(), contentEpoch, getOrNull())
     }
     viewModel { (target: TopicTarget) ->
         val contentEpoch = runCatching { get<ContentDatabaseSource>().contentEpoch }.getOrElse { MutableStateFlow(0L) }

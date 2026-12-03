@@ -239,6 +239,7 @@
     <string name="learning_subjects_intro">Tvoje maturitné predmety. Vyber si jeden a uč sa po témach.</string>
     <string name="learning_subjects_empty">Zatiaľ nemáš vybraté žiadne predmety. Pridaj ich v nastaveniach.</string>
     <string name="learning_subject_parts">Časti: %1$d</string>
+    <string name="learning_subject_steps">Kroky: %1$d / %2$d</string>
     <string name="learning_parts_title">Čo sa chceš učiť?</string>
     <string name="learning_parts_hint">Vyber si časť predmetu. Vnútri nájdeš jednotlivé témy.</string>
     <string name="learning_topics_hint">Vyber si tému. V každej nájdeš lekcie, mini testy a záverečný test.</string>

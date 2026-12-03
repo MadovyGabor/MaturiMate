@@ -1,5 +1,8 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -22,6 +25,8 @@ import com.madovygabor.maturimate.features.learning.domain.model.TopicLevel
 import com.madovygabor.maturimate.features.learning.domain.model.TopicSummary
 import kotlinx.coroutines.runBlocking
 import maturimate.shared.generated.resources.Res
+import maturimate.shared.generated.resources.common_back
+import maturimate.shared.generated.resources.learning_load_error
 import maturimate.shared.generated.resources.learning_parts_hint
 import maturimate.shared.generated.resources.learning_path_empty
 import maturimate.shared.generated.resources.learning_search_open
@@ -168,14 +173,12 @@ class TopicScreenTest {
         )
         setContent {
             AppTheme {
-                TopicContent(
+                SubjectPartsContent(
                     state = TopicUiState.Ready(parts),
                     subjectName = "Magyar",
                     onBack = {},
-                    onTopicClick = {},
-                    onStepClick = {},
+                    onPartClick = {},
                     onRetry = {},
-                    isSubjectParts = true,
                 )
             }
         }
@@ -191,14 +194,12 @@ class TopicScreenTest {
         val emptyParts = TopicLevel.Branch(title = null, parentTitle = null, topics = emptyList())
         setContent {
             AppTheme {
-                TopicContent(
+                SubjectPartsContent(
                     state = TopicUiState.Ready(emptyParts),
                     subjectName = "Magyar",
                     onBack = { backed++ },
-                    onTopicClick = {},
-                    onStepClick = {},
+                    onPartClick = {},
                     onRetry = {},
-                    isSubjectParts = true,
                 )
             }
         }
@@ -229,5 +230,131 @@ class TopicScreenTest {
         }
 
         runBlocking { onNodeWithText(getString(Res.string.learning_path_empty)).assertIsDisplayed() }
+    }
+
+    private fun branch() = TopicLevel.Branch(
+        title = "Nyelvtan",
+        parentTitle = null,
+        topics = listOf(
+            TopicSummary(Topic(11, null, 10, "Szóképek", null, 1), lessons = 1, steps = StepCount(0, 2)),
+            TopicSummary(Topic(12, null, 10, "Mondattan", null, 2), lessons = 1, steps = StepCount(0, 2)),
+        ),
+    )
+
+    @Test
+    fun embeddedBranchShowsOnlyTheTopicsUnderThePartSwitcher() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        var opened: TopicSummary? = null
+        setContent {
+            AppTheme {
+                TopicContent(
+                    state = TopicUiState.Ready(branch()),
+                    subjectName = "Magyar",
+                    onBack = {},
+                    onTopicClick = { opened = it },
+                    onStepClick = {},
+                    onRetry = {},
+                    embedded = true,
+                )
+            }
+        }
+
+        val searchOpen = runBlocking { getString(Res.string.learning_search_open) }
+        // the switcher above already names the part and holds the search
+        onNodeWithText("Nyelvtan").assertDoesNotExist()
+        onNodeWithText("Magyar").assertDoesNotExist()
+        onNodeWithContentDescription(searchOpen).assertDoesNotExist()
+        onNodeWithText("Szóképek").performClick()
+        assertEquals(11L, opened?.topic?.id)
+    }
+
+    @Test
+    fun embeddedLoadingAndFailedStatesHaveNoBackRow() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        var state by mutableStateOf<TopicUiState>(TopicUiState.Failed)
+        setContent {
+            AppTheme {
+                TopicContent(
+                    state = state,
+                    subjectName = "Magyar",
+                    onBack = {},
+                    onTopicClick = {},
+                    onStepClick = {},
+                    onRetry = {},
+                    embedded = true,
+                )
+            }
+        }
+        val back = runBlocking { getString(Res.string.common_back) }
+        val error = runBlocking { getString(Res.string.learning_load_error) }
+        onNodeWithText(error).assertIsDisplayed()
+        onNodeWithContentDescription(back).assertDoesNotExist()
+        state = TopicUiState.Loading
+        waitForIdle()
+        onNodeWithContentDescription(back).assertDoesNotExist()
+    }
+
+    @Test
+    fun partsWithoutBackRowStillShowThePartCards() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        var opened: TopicSummary? = null
+        setContent {
+            AppTheme {
+                SubjectPartsContent(
+                    state = TopicUiState.Ready(
+                        TopicLevel.Branch(
+                            title = null,
+                            parentTitle = null,
+                            topics = listOf(
+                                TopicSummary(Topic(10, 1, null, "Nyelvtan", null, 1), lessons = 1, steps = StepCount(0, 2), childTopics = 1),
+                                TopicSummary(Topic(20, 1, null, "Irodalom", null, 2), lessons = 1, steps = StepCount(0, 2), childTopics = 1),
+                            ),
+                        )
+                    ),
+                    subjectName = "Magyar",
+                    onBack = {},
+                    onPartClick = { opened = it },
+                    onRetry = {},
+                    showBackRow = false,
+                )
+            }
+        }
+        val back = runBlocking { getString(Res.string.common_back) }
+        onNodeWithContentDescription(back).assertDoesNotExist()
+        val nyelvtan = onNodeWithText("Nyelvtan").getUnclippedBoundsInRoot()
+        val irodalom = onNodeWithText("Irodalom").getUnclippedBoundsInRoot()
+        assertEquals(nyelvtan.top, irodalom.top, "Expected the two parts side by side")
+        onNodeWithText("Irodalom").performClick()
+        assertEquals(20L, opened?.topic?.id)
+    }
+
+    @Test
+    fun widePathStaysOneColumnWithItsTextHeader() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val path = TopicLevel.Path(
+            title = "Szóképek",
+            parentTitle = "Nyelvtan",
+            steps = listOf(
+                PathStep(lesson(1, "Mi a szókép?"), StepKind.LESSON, StepState.DONE),
+                PathStep(test(2, "Mini teszt", PracticeKind.MINI), StepKind.MINI_TEST, StepState.CURRENT),
+            ),
+        )
+        setContent {
+            AppTheme {
+                TopicContent(
+                    state = TopicUiState.Ready(path),
+                    subjectName = "Magyar",
+                    onBack = {},
+                    onTopicClick = {},
+                    onStepClick = {},
+                    onRetry = {},
+                )
+            }
+        }
+        val title = onNodeWithText("Szóképek").getUnclippedBoundsInRoot()
+        val firstStep = onNodeWithText("Mi a szókép?", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        // no side panel: the steps come below the header, not beside it
+        assertTrue(firstStep.top > title.bottom, "Expected the steps below the title ($title, $firstStep)")
+        onNodeWithText("Nyelvtan").assertIsDisplayed()
     }
 }
