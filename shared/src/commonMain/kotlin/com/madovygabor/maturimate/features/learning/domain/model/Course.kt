@@ -101,5 +101,7 @@ sealed interface TopicLevel {
         override val title: String,
         override val parentTitle: String?,
         val steps: List<PathStep>,
+        /** What the topic is about (from the topic data); shown under the title, nothing when empty. */
+        val description: String? = null,
     ) : TopicLevel
 }

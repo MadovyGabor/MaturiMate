@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,14 +36,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
@@ -58,14 +63,20 @@ enum class PathStepStyle { LESSON, MINI, TEST, FINAL }
 
 enum class PathStepState { DONE, CURRENT, TODO }
 
+/** The width of the column of nodes: the largest node (the final test) and its halo, the same for every step. */
+@Composable
+fun pathNodeColumnWidth(): Dp = MaterialTheme.layout.pathNodeFinal + MaterialTheme.spacing.space2
+
 /**
  * One step of a learning path: a node on the vertical line and a card
- * (docs/design-system/components/PathStep.md). The line is drawn by the steps themselves: it is gold
+ * (docs/design-system/components/PathStep.md). The line is drawn by the steps themselves: it is `primary`, like a done node,
  * down to the current step and grey below it, so a column of steps (without gaps between them)
  * shows the progress.
  *
- * @param stateLabel A small label for a done or current step ("Kész", "Következő"); null for a step still ahead.
- * @param meta One line under the title, for example "3 perc" or "5 feladat".
+ * @param typeLabel The kind of step as a small chip at the top of the card ("Lecke", "Mini teszt").
+ * @param stateLabel What a screen reader says about a done or current step ("Kész", "Következő"); not drawn. A step
+ * still ahead says "Zárolva" itself.
+ * @param meta The amount next to the chip, for example "3 perc" or "5 feladat".
  * @param isFirst The line starts at the node.
  * @param isLast The line ends at the node.
  */
@@ -74,6 +85,7 @@ fun AppPathStep(
     style: PathStepStyle,
     state: PathStepState,
     title: String,
+    typeLabel: String,
     meta: String,
     stateLabel: String?,
     isFirst: Boolean,
@@ -82,41 +94,58 @@ fun AppPathStep(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val gold = MaterialTheme.extendedColors.brandGold
+    // the done part of the line has the colour of the done node, so line and nodes match in both themes
+    val doneLine = colors.primary
     val layout = MaterialTheme.layout
     val spacing = MaterialTheme.spacing
-    val nodeSize = if (style == PathStepStyle.MINI) layout.pathNodeSmall else layout.pathNode
-    val lineAbove = if (state == PathStepState.TODO) colors.surfaceContainerHighest else gold
-    val lineBelow = if (state == PathStepState.DONE) gold else colors.surfaceContainerHighest
+    val locked = state == PathStepState.TODO
+    val nodeSize = when (style) {
+        PathStepStyle.LESSON -> layout.pathNode
+        PathStepStyle.MINI -> layout.pathNodeSmall
+        PathStepStyle.TEST -> layout.pathNodeBlock
+        PathStepStyle.FINAL -> layout.pathNodeFinal
+    }
+    val lineAbove = if (locked) colors.surfaceContainerHighest else doneLine
+    val lineBelow = if (state == PathStepState.DONE) doneLine else colors.surfaceContainerHighest
 
     Row(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         // the node column: the line above and below the node, and the node in the middle
-        Box(modifier = Modifier.width(layout.pathNode + spacing.space2).fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.width(pathNodeColumnWidth()).fillMaxHeight(), contentAlignment = Alignment.Center) {
             Column(Modifier.fillMaxHeight().width(layout.pathLine)) {
                 Box(Modifier.weight(1f).fillMaxWidth().background(if (isFirst) Color.Transparent else lineAbove))
                 Box(Modifier.weight(1f).fillMaxWidth().background(if (isLast) Color.Transparent else lineBelow))
             }
             PathNode(style, state, nodeSize, halo = spacing.space2)
         }
-        val lockedState = if (state == PathStepState.TODO) stringResource(Res.string.learning_step_locked) else null
+        // the state is not drawn as a tag: the node (check, gold) and the border say it, and a screen reader hears it
+        val stateText = if (locked) stringResource(Res.string.learning_step_locked) else stateLabel
         val motion = MaterialTheme.motion
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
-        val baseContainer = when (style) {
-            PathStepStyle.LESSON -> colors.surfaceContainerLow
-            PathStepStyle.MINI -> colors.tertiaryContainer
-            PathStepStyle.TEST -> colors.secondaryContainer
-            PathStepStyle.FINAL -> colors.primaryContainer
+        // a locked step has one calm look whatever its type: the chip and the node icon say what it is
+        val baseContainer = when {
+            locked -> colors.surfaceContainerLow
+            else -> when (style) {
+                PathStepStyle.LESSON -> colors.surfaceContainerLow
+                PathStepStyle.MINI -> colors.tertiaryContainer
+                PathStepStyle.TEST -> colors.secondaryContainer
+                PathStepStyle.FINAL -> colors.primaryContainer
+            }
         }
         val containerColor by animateColorAsState(
-            targetValue = if (hovered && state != PathStepState.TODO && style == PathStepStyle.LESSON) colors.surfaceContainer else baseContainer,
+            targetValue = if (hovered && !locked && style == PathStepStyle.LESSON) colors.surfaceContainer else baseContainer,
             animationSpec = motion.spec(motion.durationShort),
             label = "pathStepContainer",
         )
+        val verticalPadding = when (style) {
+            PathStepStyle.MINI -> spacing.space2
+            PathStepStyle.LESSON -> spacing.space3
+            PathStepStyle.TEST -> spacing.space4
+            PathStepStyle.FINAL -> spacing.space6
+        }
         Surface(
             modifier = Modifier
                 .weight(1f)
-                .alpha(if (state == PathStepState.TODO) 0.6f else 1f)
                 .padding(start = spacing.space3, top = spacing.space2, bottom = spacing.space2)
                 .pressScale(interactionSource)
                 .focusRing(MaterialTheme.shapes.medium)
@@ -127,24 +156,24 @@ fun AppPathStep(
                     role = Role.Button,
                     onClick = onClick,
                 )
-                .semantics { if (lockedState != null) stateDescription = lockedState },
+                .semantics { stateText?.let { stateDescription = it } },
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
-            contentColor = when (style) {
-                PathStepStyle.LESSON -> colors.onBackground
-                PathStepStyle.MINI -> colors.onTertiaryContainer
-                PathStepStyle.TEST -> colors.onSecondaryContainer
-                PathStepStyle.FINAL -> colors.onPrimaryContainer
+            contentColor = when {
+                locked -> colors.onSurfaceVariant
+                else -> when (style) {
+                    PathStepStyle.LESSON -> colors.onBackground
+                    PathStepStyle.MINI -> colors.onTertiaryContainer
+                    PathStepStyle.TEST -> colors.onSecondaryContainer
+                    PathStepStyle.FINAL -> colors.onPrimaryContainer
+                }
             },
             border = if (state == PathStepState.CURRENT) BorderStroke(layout.borderThick, colors.primary)
-            else if (style == PathStepStyle.TEST || style == PathStepStyle.FINAL) null
-            else BorderStroke(layout.borderThin, if (hovered && state != PathStepState.TODO) colors.outline else colors.outlineVariant),
+            else if (!locked && (style == PathStepStyle.TEST || style == PathStepStyle.FINAL)) null
+            else BorderStroke(layout.borderThin, if (hovered && !locked) colors.outline else colors.outlineVariant),
         ) {
             Column(
-                modifier = Modifier.padding(
-                    horizontal = spacing.space3,
-                    vertical = if (style == PathStepStyle.MINI) spacing.space2 else spacing.space3,
-                ),
+                modifier = Modifier.padding(horizontal = if (style == PathStepStyle.TEST || style == PathStepStyle.FINAL) spacing.space4 else spacing.space3, vertical = verticalPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing.space1),
             ) {
                 Row(
@@ -152,15 +181,105 @@ fun AppPathStep(
                     horizontalArrangement = Arrangement.spacedBy(spacing.space2),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    PathTypeChip(typeLabel)
                     Text(
-                        title,
+                        meta,
                         modifier = Modifier.weight(1f),
-                        style = if (style == PathStepStyle.MINI) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (stateLabel != null) AppTag(stateLabel, style = if (state == PathStepState.DONE) TagStyle.SUCCESS else TagStyle.HIGHLIGHT)
                 }
-                Text(meta, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    title,
+                    style = when (style) {
+                        PathStepStyle.MINI -> MaterialTheme.typography.titleSmall
+                        PathStepStyle.LESSON -> MaterialTheme.typography.titleMedium
+                        PathStepStyle.TEST, PathStepStyle.FINAL -> MaterialTheme.typography.titleLarge
+                    },
+                )
             }
+        }
+    }
+}
+
+/** The kind of a step as a small chip: it sits on any card fill, so it has its own surface and a thin border. */
+@Composable
+private fun PathTypeChip(text: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = colors.surfaceContainerLowest,
+        contentColor = colors.onSurfaceVariant,
+        border = BorderStroke(MaterialTheme.layout.borderThin, colors.outlineVariant),
+    ) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = MaterialTheme.spacing.space2, vertical = MaterialTheme.spacing.space1 / 2),
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
+/**
+ * The name of a group of steps (a sub-topic) above a line as wide as the cards, between two groups or above the first
+ * one (docs/design-system/components/PathStep.md). Both start at the left edge of the card column. The vertical line of
+ * the path runs beside them when [lineAbove]. Without a name it is only the line.
+ *
+ * @param name The group's name (up to two lines); null for a plain line.
+ * @param lineDone The line and the marker are `primary`, the colour of a done node (the step before is done).
+ */
+@Composable
+fun AppPathGroupHeader(
+    name: String?,
+    lineAbove: Boolean,
+    lineDone: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val layout = MaterialTheme.layout
+    val spacing = MaterialTheme.spacing
+    val lineColor = if (lineDone) colors.primary else colors.surfaceContainerHighest
+    if (name == null) {
+        Row(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(pathNodeColumnWidth()).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                if (lineAbove) Box(Modifier.fillMaxHeight().width(layout.pathLine).background(lineColor))
+            }
+            HorizontalDivider(
+                modifier = Modifier.weight(1f).padding(start = spacing.space3, top = spacing.space3, bottom = spacing.space3),
+                color = colors.outlineVariant,
+            )
+        }
+        return
+    }
+    // the gap above the name separates it from the group before (the card above adds its own space2)
+    val gapAbove = spacing.space4
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val lineHeight = with(LocalDensity.current) { titleStyle.lineHeight.takeIf { it.isSp }?.toDp() } ?: layout.icon
+    // the marker sits on the middle of the first line of the name
+    val markerTop = gapAbove + lineHeight / 2 - layout.pathGroupMarker / 2
+    Row(modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Box(Modifier.width(pathNodeColumnWidth()).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            // the line runs down from the marker, and from above when the group follows another
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(layout.pathLine)
+                    .padding(top = if (lineAbove) 0.dp else markerTop + layout.pathGroupMarker / 2)
+                    .background(lineColor),
+            )
+            Box(Modifier.padding(top = markerTop).size(layout.pathGroupMarker).clip(CircleShape).background(lineColor))
+        }
+        Column(Modifier.weight(1f).padding(start = spacing.space3, top = gapAbove, bottom = spacing.space1)) {
+            Text(
+                name,
+                modifier = Modifier.padding(bottom = spacing.space2).semantics { heading() },
+                style = titleStyle,
+                color = colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            HorizontalDivider(color = colors.outlineVariant)
         }
     }
 }
@@ -199,8 +318,8 @@ private fun PathNode(style: PathStepStyle, state: PathStepState, size: Dp, halo:
             },
         ) {
             Box(contentAlignment = Alignment.Center) {
-                // a step still ahead is locked until the ones before it are done
-                val icon = if (state == PathStepState.DONE) Icons.Rounded.Check else if (state == PathStepState.TODO) Icons.Rounded.Lock else when (style) {
+                // a locked step keeps the icon of its type (a small lock badge says it is locked)
+                val icon = if (state == PathStepState.DONE) Icons.Rounded.Check else when (style) {
                     PathStepStyle.LESSON -> Icons.AutoMirrored.Rounded.MenuBook
                     PathStepStyle.MINI -> Icons.Rounded.Quiz
                     PathStepStyle.TEST -> Icons.AutoMirrored.Rounded.FactCheck
@@ -211,6 +330,19 @@ private fun PathNode(style: PathStepStyle, state: PathStepState, size: Dp, halo:
                     contentDescription = null,
                     modifier = Modifier.size(if (style == PathStepStyle.MINI) layout.iconSmall else layout.icon),
                 )
+            }
+        }
+        if (state == PathStepState.TODO) {
+            Surface(
+                modifier = Modifier.align(Alignment.BottomEnd).size(layout.pathLockBadge),
+                shape = CircleShape,
+                color = colors.surfaceContainerHighest,
+                contentColor = colors.onSurfaceVariant,
+                border = BorderStroke(layout.borderThin, colors.outline),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(layout.pathLockBadge - MaterialTheme.spacing.space1 * 1.5f))
+                }
             }
         }
     }

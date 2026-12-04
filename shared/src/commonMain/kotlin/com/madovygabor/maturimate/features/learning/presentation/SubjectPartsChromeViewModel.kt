@@ -16,12 +16,14 @@ import kotlinx.coroutines.launch
 
 /**
  * The big parts of the subject shown in the part switcher of the wide subjects tab. [loaded] is false until the
- * parts of [subjectId] were read once; until then [parts] is empty.
+ * parts of [subjectId] were read once; until then [parts] is empty. The wide subject root reads it to choose what to draw.
  */
 data class SubjectPartsChromeState(
     val subjectId: Long? = null,
     val parts: List<TopicSummary> = emptyList(),
     val loaded: Boolean = false,
+    /** True when the first read of the parts failed; a later failure keeps the parts and leaves this false. */
+    val failed: Boolean = false,
 )
 
 /**
@@ -71,8 +73,8 @@ class SubjectPartsChromeViewModel(
             if (_state.value.subjectId != subjectId) return@launch
             _state.value = when (result) {
                 is OperationResult.Success -> SubjectPartsChromeState(subjectId, result.data.topics, loaded = true)
-                // keep what is shown when a later read fails
-                is OperationResult.Error -> _state.value.copy(loaded = true)
+                // keep what is shown when a later read fails; only a failed first read is a failure
+                is OperationResult.Error -> _state.value.let { it.copy(loaded = true, failed = !it.loaded || it.failed) }
             }
         }
     }

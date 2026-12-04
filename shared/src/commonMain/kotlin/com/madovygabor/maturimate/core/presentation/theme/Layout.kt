@@ -16,6 +16,8 @@ data class Layout(
     val breakpointMedium: Dp = 600.dp,
     /** From this window width: two panes, for example the onboarding side panel. */
     val breakpointExpanded: Dp = 840.dp,
+    /** A pane at least this wide shows the topic grid in three columns. */
+    val breakpointThreeColumns: Dp = 1100.dp,
     /** Widest column of onboarding questions and forms. */
     val contentMaxWidth: Dp = 560.dp,
     /** Widest dialog container on tablet and desktop. */
@@ -56,8 +58,20 @@ data class Layout(
     val pathNode: Dp = 42.dp,
     /** Node of a mini test on the learning path. */
     val pathNodeSmall: Dp = 34.dp,
+    /** Node of a block test on the learning path. */
+    val pathNodeBlock: Dp = 48.dp,
+    /** Node of the final test of a topic on the learning path. */
+    val pathNodeFinal: Dp = 56.dp,
+    /** Small dot on the path line beside the name of a group of steps. */
+    val pathGroupMarker: Dp = 12.dp,
+    /** Small lock badge on the node of a locked step. */
+    val pathLockBadge: Dp = 18.dp,
     /** Size of the progress ring of a topic. */
     val progressRing: Dp = 40.dp,
+    /** Smallest height of a raised topic card of the wide grid; the card grows with its text, and the cards of a row are one height. */
+    val topicCardMinHeight: Dp = 92.dp,
+    /** Size of the progress ring on a big topic card (wide layout); grows with the font scale. */
+    val progressRingLarge: Dp = 48.dp,
     /** Thickness of the progress ring. */
     val progressRingStroke: Dp = 4.dp,
     /** Size of the daily goal ring on the home screen. */

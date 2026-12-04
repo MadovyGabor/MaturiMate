@@ -11,7 +11,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.dp
 import com.madovygabor.maturimate.database.content.ContentDatabase
@@ -22,6 +25,7 @@ import com.madovygabor.maturimate.database.content.Topic
 import com.madovygabor.maturimate.database.content.Unit_page
 import com.madovygabor.maturimate.features.learning.data.ContentRepositoryImpl
 import maturimate.shared.generated.resources.common_back
+import maturimate.shared.generated.resources.learning_search_open
 import maturimate.shared.generated.resources.learning_search_placeholder
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -145,8 +149,8 @@ class LearningNavigationTest : LearningViewModelTestBase() {
         }
     }
 
-    // Hungarian: Nyelvtan (10) > Szóképek (11), Irodalom (12) > Epika (13); Mathematics: Algebra (20), a path itself
-    private fun twoSubjectContent(): ContentRepository {
+    // Hungarian: Nyelvtan (10) > Szóképek (11), Irodalom (12) > Epika (13), optionally Szótár (14) as a path; Mathematics: Algebra (20), a path itself
+    private fun twoSubjectContent(leafPart: Boolean = false): ContentRepository {
         val db = ContentDatabase(
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { ContentDatabase.Schema.create(it) }
         ).apply {
@@ -157,6 +161,11 @@ class LearningNavigationTest : LearningViewModelTestBase() {
             topicQueries.insert(Topic(12, CatalogSubject.HUNGARIAN.id, null, "Irodalom", null, 2, true, null))
             topicQueries.insert(Topic(13, null, 12, "Epika", null, 1, true, null))
             lesson(52, 13, "Regény")
+            if (leafPart) {
+                // a big part that is a path itself
+                topicQueries.insert(Topic(14, CatalogSubject.HUNGARIAN.id, null, "Szótár", null, 3, true, null))
+                lesson(53, 14, "Szólecke")
+            }
             subjectQueries.insert(Subject(CatalogSubject.MATHEMATICS.id, "MAT", "Matematika", "Matematika", "HU", null))
             topicQueries.insert(Topic(20, CatalogSubject.MATHEMATICS.id, null, "Algebra", null, 1, true, null))
             lesson(90, 20, "Egyenletek")
@@ -229,6 +238,9 @@ class LearningNavigationTest : LearningViewModelTestBase() {
         waitUntil(timeoutMillis = TEST_TIMEOUT.inWholeMilliseconds) {
             onAllNodes(tab("Algebra")).fetchSemanticsNodes().isEmpty()
         }
+        // ... but the search stays
+        val searchOpen = runBlocking { getString(Res.string.learning_search_open) }
+        onNodeWithContentDescription(searchOpen).assertIsDisplayed()
 
         // back to Hungarian: it opens at the part chosen last
         onNodeWithText("Magyar nyelv és irodalom").performClick()
@@ -260,19 +272,21 @@ class LearningNavigationTest : LearningViewModelTestBase() {
         val partsTitle = runBlocking { getString(Res.string.learning_parts_title) }
         val back = runBlocking { getString(Res.string.common_back) }
 
-        // narrow: the parts of the subject
+        // narrow: the parts of the subject to choose from
         waitForText(subjectsTitle)
         onNodeWithText("Magyar nyelv és irodalom").performClick()
         waitForText(partsTitle)
         waitForNoText(subjectsTitle)
 
-        // wide: the same parts screen, now beside the subjects and without its row back to them
+        // wide: the subject root beside the subjects: the selected tab and its topics, not the chooser
         width = 1280.dp
         waitForText(subjectsTitle)
-        onNodeWithText(partsTitle).assertIsDisplayed()
+        waitForText("Szóképek")
+        onNode(tab("Nyelvtan").and(selectedTab)).assertIsDisplayed()
+        onNodeWithText(partsTitle).assertDoesNotExist()
         onNodeWithContentDescription(back).assertDoesNotExist()
 
-        // narrow again: still the parts, with the row back
+        // narrow again: the chooser, with its row back
         width = 412.dp
         waitForNoText(subjectsTitle)
         onNodeWithText(partsTitle).assertIsDisplayed()
@@ -290,11 +304,185 @@ class LearningNavigationTest : LearningViewModelTestBase() {
         waitForNoText(subjectsTitle)
         onNodeWithText("Regény").assertIsDisplayed()
 
-        // Back still walks the whole chain on the phone: topic, part, parts, subjects
+        // Back still walks the whole chain on the phone: topic, part
         onNodeWithContentDescription(back).performClick()
         waitForNoText("Regény")
         waitForText("Epika")
         onNodeWithText("Irodalom").assertIsDisplayed()
+    }
+
+    @Test
+    fun resizeOnEveryStackShape() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        startWith(twoSubjectContent(), CatalogSubject.HUNGARIAN)
+        var width by mutableStateOf(412.dp)
+        setContent {
+            AppTheme {
+                Box(Modifier.width(width).fillMaxHeight()) {
+                    LearningNavigation(onOpenLesson = {}, onOpenTest = {})
+                }
+            }
+        }
+        val subjectsTitle = runBlocking { getString(Res.string.learning_subjects_title) }
+        val partsTitle = runBlocking { getString(Res.string.learning_parts_title) }
+
+        fun ComposeUiTest.wideRoot() {
+            width = 1280.dp
+            waitForText(subjectsTitle)
+            waitForText("Szóképek")
+            onNodeWithText(partsTitle).assertDoesNotExist()
+        }
+
+        // [Selection]: the subjects alone on the phone, the subject root on the wide screen
+        waitForText(subjectsTitle)
+        wideRoot()
+        // [Selection, Parts]: the chooser on the phone
+        width = 412.dp
+        waitForNoText(subjectsTitle)
+        onNodeWithText(partsTitle).assertIsDisplayed()
+        wideRoot()
+        width = 412.dp
+        waitForText(partsTitle)
+
+        // [Selection, Parts, part]: the part's topics on the phone
+        onNodeWithText("Nyelvtan").performClick()
+        waitForNoText(partsTitle)
+        waitForText("Szóképek")
+        wideRoot()
+        onNode(tab("Nyelvtan").and(selectedTab)).assertIsDisplayed()
+        width = 412.dp
+        waitForNoText(subjectsTitle)
+        onNodeWithText(partsTitle).assertDoesNotExist()
+        onNodeWithText("Szóképek").assertIsDisplayed()
+
+        // [Selection, Parts, part, child]: the child on both
+        onNodeWithText("Szóképek").performClick()
+        waitForText("Lecke")
+        width = 1280.dp
+        waitForText(subjectsTitle)
+        onNodeWithText("Lecke").assertIsDisplayed()
+        onNodeWithText(partsTitle).assertDoesNotExist()
+        width = 412.dp
+        waitForNoText(subjectsTitle)
+        onNodeWithText("Lecke").assertIsDisplayed()
+    }
+
+    @Test
+    fun wideDeepLinkWithoutATopicShowsTheRoot() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        startWith(twoSubjectContent(), CatalogSubject.HUNGARIAN)
+        setContent {
+            AppTheme {
+                LearningNavigation(onOpenLesson = {}, onOpenTest = {}, deepLink = LearningDeepLink(1L, emptyList()))
+            }
+        }
+        val partsTitle = runBlocking { getString(Res.string.learning_parts_title) }
+        waitForText("Szóképek")
+        onNode(tab("Nyelvtan").and(selectedTab)).assertIsDisplayed()
+        onNodeWithText(partsTitle).assertDoesNotExist()
+    }
+
+    @Test
+    fun wideLeafPartShowsTabsAndItsPathWithoutBackRow() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        startWith(twoSubjectContent(leafPart = true), CatalogSubject.HUNGARIAN)
+        setContent {
+            AppTheme {
+                LearningNavigation(onOpenLesson = {}, onOpenTest = {}, deepLink = LearningDeepLink(1L, listOf(14L)))
+            }
+        }
+        val back = runBlocking { getString(Res.string.common_back) }
+        waitForText("Szólecke")
+        onNode(tab("Szótár").and(selectedTab)).assertIsDisplayed()
+        onNode(tab("Nyelvtan")).assertIsDisplayed()
+        onNodeWithContentDescription(back).assertDoesNotExist()
+
+        // the tabs still switch
+        onNode(tab("Nyelvtan")).performClick()
+        waitForText("Szóképek")
+        waitForNoText("Szólecke")
+    }
+
+    @Test
+    fun wideChildFromTheRootThenNarrowBackWalksPartGridThenChooser() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        startWith(twoSubjectContent(), CatalogSubject.HUNGARIAN)
+        var width by mutableStateOf(1280.dp)
+        setContent {
+            AppTheme {
+                Box(Modifier.width(width).fillMaxHeight()) {
+                    LearningNavigation(onOpenLesson = {}, onOpenTest = {})
+                }
+            }
+        }
+        val subjectsTitle = runBlocking { getString(Res.string.learning_subjects_title) }
+        val partsTitle = runBlocking { getString(Res.string.learning_parts_title) }
+        val back = runBlocking { getString(Res.string.common_back) }
+
+        waitForText("Szóképek")
+        onNodeWithText("Szóképek").performClick()
+        waitForText("Lecke")
+
+        width = 412.dp
+        waitForNoText(subjectsTitle)
+        // the part grid, then the chooser
+        onNodeWithContentDescription(back).performClick()
+        waitForNoText("Lecke")
+        onNodeWithText("Szóképek").assertIsDisplayed()
+        onNodeWithText(partsTitle).assertDoesNotExist()
+        onNodeWithContentDescription(back).performClick()
+        waitForText(partsTitle)
+    }
+
+    @Test
+    fun wideTabSwitchOnAPartRouteThenNarrowShowsTheChooser() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        startWith(twoSubjectContent(), CatalogSubject.HUNGARIAN)
+        var width by mutableStateOf(1280.dp)
+        setContent {
+            AppTheme {
+                Box(Modifier.width(width).fillMaxHeight()) {
+                    LearningNavigation(onOpenLesson = {}, onOpenTest = {}, deepLink = LearningDeepLink(1L, listOf(10L, 11L)))
+                }
+            }
+        }
+        val partsTitle = runBlocking { getString(Res.string.learning_parts_title) }
+        val back = runBlocking { getString(Res.string.common_back) }
+
+        waitForText("Lecke")
+        onNodeWithContentDescription(back).performClick()
+        waitForText("Szóképek")
+        onNode(tab("Irodalom")).performClick()
+        waitForText("Epika")
+        onNode(tab("Irodalom").and(selectedTab)).assertIsDisplayed()
+
+        // the tab was not pushed on the stack: the phone shows the chooser
+        width = 412.dp
+        waitForText(partsTitle)
+        // and the wide screen still has the chosen part
+        width = 1280.dp
+        waitForText("Epika")
+        onNode(tab("Irodalom").and(selectedTab)).assertIsDisplayed()
+    }
+
+    @Test
+    fun searchHitInWideOpensTheTopicAndBackReturnsToTheRootAtItsPart() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        startWith(twoSubjectContent(), CatalogSubject.HUNGARIAN)
+        setContent { AppTheme { LearningNavigation(onOpenLesson = {}, onOpenTest = {}) } }
+        val searchOpen = runBlocking { getString(Res.string.learning_search_open) }
+        val back = runBlocking { getString(Res.string.common_back) }
+
+        waitForText("Szóképek")
+        onNode(tab("Irodalom")).performClick()
+        waitForText("Epika")
+        onNodeWithContentDescription(searchOpen).performClick()
+        onNode(hasSetTextAction()).performTextInput("epika")
+        // the hit of the topic Epika below Irodalom
+        waitUntil(timeoutMillis = TEST_TIMEOUT.inWholeMilliseconds) {
+            onAllNodesWithText("Epika").fetchSemanticsNodes().size >= 2
+        }
+        onAllNodesWithText("Epika").onLast().performClick()
+        waitForText("Regény")
+        // Back: one level up, the root at the part of the hit
+        onNodeWithContentDescription(back).performClick()
+        waitForNoText("Regény")
+        onNode(tab("Irodalom").and(selectedTab)).assertIsDisplayed()
+        waitForText("Epika")
     }
 
     @Test

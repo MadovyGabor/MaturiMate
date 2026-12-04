@@ -38,6 +38,7 @@ class PathAndLessonComponentsTest {
                         style = PathStepStyle.LESSON,
                         state = PathStepState.CURRENT,
                         title = "Nyitott lépés",
+                        typeLabel = "Lecke",
                         meta = "3 perc",
                         stateLabel = "Következő",
                         isFirst = true,
@@ -48,6 +49,7 @@ class PathAndLessonComponentsTest {
                         style = PathStepStyle.MINI,
                         state = PathStepState.TODO,
                         title = "Zárolt lépés",
+                        typeLabel = "Mini teszt",
                         meta = "5 feladat",
                         stateLabel = null,
                         isFirst = false,
@@ -60,7 +62,8 @@ class PathAndLessonComponentsTest {
 
         val currentState = onNodeWithText("Nyitott lépés").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
         val lockedState = onNodeWithText("Zárolt lépés").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
-        assertNull(currentState)
+        // the state is not drawn as a tag, a screen reader still hears it
+        assertEquals("Következő", currentState)
         assertEquals(expectedLocked, lockedState)
     }
 

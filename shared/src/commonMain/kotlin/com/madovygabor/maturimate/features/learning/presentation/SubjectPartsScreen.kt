@@ -38,10 +38,11 @@ import com.madovygabor.maturimate.features.learning.domain.model.TopicSummary
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.presentation.label
 import maturimate.shared.generated.resources.Res
-import maturimate.shared.generated.resources.learning_part_meta
+import maturimate.shared.generated.resources.learning_part_topics
 import maturimate.shared.generated.resources.learning_parts_hint
 import maturimate.shared.generated.resources.learning_parts_title
-import maturimate.shared.generated.resources.learning_steps_fraction
+import maturimate.shared.generated.resources.learning_ring_description
+import maturimate.shared.generated.resources.learning_subject_steps
 import maturimate.shared.generated.resources.learning_topic_meta
 import maturimate.shared.generated.resources.learning_topics_empty
 import org.jetbrains.compose.resources.stringResource
@@ -161,19 +162,26 @@ private fun SubjectPartCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val fractionLabel = stringResource(Res.string.learning_steps_fraction, summary.steps.done, summary.steps.total)
+    // the unit is said once, in the progress ("1 / 392 lépés"); the line under the description only counts topics
+    val fractionLabel = stringResource(Res.string.learning_subject_steps, summary.steps.done, summary.steps.total)
     AppProgressCard(
         title = summary.topic.title,
         modifier = modifier,
         subtitle = summary.topic.description,
         meta = when {
-            summary.childTopics > 0 -> stringResource(Res.string.learning_part_meta, summary.childTopics, summary.steps.total)
+            summary.childTopics > 0 -> stringResource(Res.string.learning_part_topics, summary.childTopics)
             else -> stringResource(Res.string.learning_topic_meta, summary.lessons, summary.tests)
         },
-        progress = CardProgress(summary.steps.fraction, fractionLabel),
+        progress = CardProgress(
+            summary.steps.fraction,
+            fractionLabel,
+            description = stringResource(Res.string.learning_ring_description, summary.steps.done, summary.steps.total),
+        ),
         ring = null,
         onClick = onClick,
         compact = false,
+        // text and chevron on top, the bar row across the full width below; the height follows the content
+        stacked = true,
     )
 }
 

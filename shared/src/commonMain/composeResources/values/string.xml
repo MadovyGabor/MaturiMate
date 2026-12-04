@@ -245,8 +245,11 @@
     <string name="learning_topics_hint">Vyber si tému. V každej nájdeš lekcie, mini testy a záverečný test.</string>
     <string name="learning_topics_empty">V tejto časti zatiaľ nie sú žiadne témy.</string>
     <string name="learning_path_empty">V tejto téme zatiaľ nie sú žiadne kroky.</string>
-    <string name="learning_steps_done">Hotové: %1$d z %2$d</string>
-    <string name="learning_step_lesson_meta">Lekcia · %1$d min</string>
+    <string name="learning_step_minutes">%1$d min</string>
+    <string name="learning_step_type_lesson">Lekcia</string>
+    <string name="learning_step_type_mini">Mini test</string>
+    <string name="learning_step_type_block">Blokkový test</string>
+    <string name="learning_step_type_final">Záverečný test</string>
     <string name="learning_step_tasks_meta">Úlohy: %1$d</string>
     <string name="learning_step_done">Hotovo</string>
     <string name="learning_step_next">Ďalší krok</string>
@@ -298,6 +301,7 @@
     <string name="test_locked">Najprv dokonči predchádzajúci krok.</string>
     <string name="lesson_next_test">Ďalej na test</string>
     <string name="learning_steps_fraction">%1$d / %2$d</string>
+    <string name="learning_part_topics">Témy: %1$d</string>
     <string name="learning_part_meta">Témy: %1$d · Kroky: %2$d</string>
     <string name="learning_topic_meta">Lekcie: %1$d · Testy: %2$d</string>
     <string name="test_answer_here">Napíš sem…</string>
@@ -313,7 +317,7 @@
     <string name="test_exit_message">Nedokončený test sa nezapočíta do pokroku.</string>
     <string name="test_exit_confirm">Odísť</string>
     <string name="test_exit_stay">Pokračovať</string>
-    <string name="learning_jump_to_current">Prejsť na aktuálny krok</string>
+    <string name="learning_jump_to_current">Prejsť na ďalší krok</string>
 
     <!-- Home screen (8.4) -->
     <string name="home_greeting">Ahoj, %1$s!</string>

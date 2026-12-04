@@ -30,6 +30,7 @@ import maturimate.shared.generated.resources.learning_load_error
 import maturimate.shared.generated.resources.learning_parts_hint
 import maturimate.shared.generated.resources.learning_path_empty
 import maturimate.shared.generated.resources.learning_search_open
+import maturimate.shared.generated.resources.learning_topics_hint
 import maturimate.shared.generated.resources.learning_step_done
 import maturimate.shared.generated.resources.learning_step_next
 import maturimate.shared.generated.resources.learning_topics_empty
@@ -62,7 +63,7 @@ class TopicScreenTest {
             parentTitle = "Nyelvtan",
             steps = listOf(
                 PathStep(lesson(1, "Mi a szókép?"), StepKind.LESSON, StepState.DONE),
-                PathStep(test(2, "Mini teszt", PracticeKind.MINI), StepKind.MINI_TEST, StepState.CURRENT),
+                PathStep(test(2, "Villámteszt", PracticeKind.MINI), StepKind.MINI_TEST, StepState.CURRENT),
                 PathStep(test(3, "Témazáró", PracticeKind.TOPIC), StepKind.TOPIC_TEST, StepState.TODO),
             ),
         )
@@ -86,11 +87,9 @@ class TopicScreenTest {
         val expectedTexts = runBlocking {
             listOf(
                 "Mi a szókép?",
-                "Mini teszt",
+                "Villámteszt",
                 "Témazáró",
-                getString(Res.string.learning_step_done),
-                getString(Res.string.learning_step_next),
-                "Lecke · 3 perc",
+                "3 perc",
             )
         }
         expectedTexts.forEach { text ->
@@ -99,7 +98,7 @@ class TopicScreenTest {
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.bottom - bounds.top > 0.dp, "Expected '$text' to have non-zero height, was ${bounds.bottom - bounds.top}")
         }
-        onNodeWithText("Mini teszt").performClick()
+        onNodeWithText("Villámteszt").performClick()
         assertEquals(1, clicked)
     }
 
@@ -118,12 +117,71 @@ class TopicScreenTest {
             }
         }
 
-        // the card tells what the topic is about, what is in it and how far the student has got
+        // the wide card has the name and the description; the ring tells how far the student has got, no meta line
         onNodeWithText("Hasonlat és metafora").assertIsDisplayed()
-        onNodeWithText("2 lecke · 1 teszt").assertIsDisplayed()
+        onNodeWithText("2 lecke · 1 teszt").assertDoesNotExist()
         onNodeWithContentDescription("1 / 3 lépés kész").assertIsDisplayed()
         onNodeWithText("Szóképek").performClick()
         assertEquals(11L, opened)
+    }
+
+    @Test
+    fun phoneBranchCardHasTheMetaLineAndNoDescription() = runDesktopComposeUiTest(width = 400, height = 800) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val branch = TopicLevel.Branch(
+            title = "Nyelvtan",
+            parentTitle = null,
+            topics = listOf(TopicSummary(Topic(11, null, 10, "Szóképek", "Hasonlat és metafora", 1), lessons = 2, steps = StepCount(1, 3))),
+        )
+        setContent {
+            AppTheme {
+                TopicContent(TopicUiState.Ready(branch), "Magyar", onBack = {}, onTopicClick = {}, onStepClick = {}, onRetry = {})
+            }
+        }
+        onNodeWithText("2 lecke · 1 teszt").assertIsDisplayed()
+        onNodeWithText("Hasonlat és metafora").assertDoesNotExist()
+    }
+
+    @Test
+    fun topicGridHasThreeColumnsInAVeryWidePaneAndTwoInAMediumOne() {
+        fun firstRowTops(width: Int): Int {
+            var distinctLefts = 0
+            runDesktopComposeUiTest(width = width, height = 800) {
+                Locale.setDefault(Locale.forLanguageTag("hu"))
+                val topics = (1..3).map { TopicSummary(Topic(10L + it, null, 10, "Téma $it", "Leírás $it", it), lessons = 1, steps = StepCount(0, 2)) }
+                setContent {
+                    AppTheme {
+                        TopicContent(TopicUiState.Ready(TopicLevel.Branch("Nyelvtan", null, topics)), "Magyar", onBack = {}, onTopicClick = {}, onStepClick = {}, onRetry = {})
+                    }
+                }
+                val boxes = (1..3).map { onNodeWithText("Téma $it").getUnclippedBoundsInRoot() }
+                // cards of the first grid row share one top
+                distinctLefts = boxes.count { it.top == boxes[0].top }
+            }
+            return distinctLefts
+        }
+        assertEquals(3, firstRowTops(1300))
+        assertEquals(2, firstRowTops(900))
+    }
+
+    @Test
+    fun partCardSaysTheStepsOnceAndCountsTopicsInTheMeta() = runDesktopComposeUiTest(width = 400, height = 800) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val branch = TopicLevel.Branch(
+            title = null,
+            parentTitle = null,
+            topics = listOf(TopicSummary(Topic(10, 1, null, "Nyelvtan", "Hangtan és mondattan", 1), childTopics = 18, lessons = 2, steps = StepCount(1, 392))),
+        )
+        setContent {
+            AppTheme {
+                SubjectPartsContent(TopicUiState.Ready(branch), "Magyar", onBack = {}, onPartClick = {}, onRetry = {})
+            }
+        }
+        onNodeWithText("18 téma").assertIsDisplayed()
+        onNodeWithText("Hangtan és mondattan").assertIsDisplayed()
+        // the steps are said once, in the progress, with the unit
+        onNodeWithContentDescription("1 / 392 lépés kész").assertIsDisplayed()
+        onNodeWithText("18 téma · 392 lépés").assertDoesNotExist()
     }
 
     @Test
@@ -213,6 +271,36 @@ class TopicScreenTest {
     }
 
     @Test
+    fun embeddedPathHasNoBackRow() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        Locale.setDefault(Locale.forLanguageTag("hu"))
+        val path = TopicLevel.Path(
+            title = "Szóképek",
+            parentTitle = "Nyelvtan",
+            steps = listOf(PathStep(lesson(1, "Mi a szókép?"), StepKind.LESSON, StepState.CURRENT)),
+        )
+        var embedded by mutableStateOf(true)
+        setContent {
+            AppTheme {
+                TopicContent(
+                    state = TopicUiState.Ready(path),
+                    subjectName = "Magyar",
+                    onBack = {},
+                    onTopicClick = {},
+                    onStepClick = {},
+                    onRetry = {},
+                    embedded = embedded,
+                )
+            }
+        }
+        val back = runBlocking { getString(Res.string.common_back) }
+        onNodeWithText("Szóképek").assertIsDisplayed()
+        onNodeWithContentDescription(back).assertDoesNotExist()
+        embedded = false
+        waitForIdle()
+        onNodeWithContentDescription(back).assertExists()
+    }
+
+    @Test
     fun emptyPathShowsDedicatedEmptyMessage() = runDesktopComposeUiTest {
         Locale.setDefault(Locale.forLanguageTag("hu"))
         val emptyPath = TopicLevel.Path(title = "Üres", parentTitle = "Nyelvtan", steps = emptyList())
@@ -264,6 +352,9 @@ class TopicScreenTest {
         onNodeWithText("Nyelvtan").assertDoesNotExist()
         onNodeWithText("Magyar").assertDoesNotExist()
         onNodeWithContentDescription(searchOpen).assertDoesNotExist()
+        // the hint is shown once, between the switcher and the grid
+        val hint = runBlocking { getString(Res.string.learning_topics_hint) }
+        onNodeWithText(hint).assertIsDisplayed()
         onNodeWithText("Szóképek").performClick()
         assertEquals(11L, opened?.topic?.id)
     }
@@ -336,7 +427,7 @@ class TopicScreenTest {
             parentTitle = "Nyelvtan",
             steps = listOf(
                 PathStep(lesson(1, "Mi a szókép?"), StepKind.LESSON, StepState.DONE),
-                PathStep(test(2, "Mini teszt", PracticeKind.MINI), StepKind.MINI_TEST, StepState.CURRENT),
+                PathStep(test(2, "Villámteszt", PracticeKind.MINI), StepKind.MINI_TEST, StepState.CURRENT),
             ),
         )
         setContent {

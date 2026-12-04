@@ -144,7 +144,7 @@ class LearningCourse(
         val units = course.unitsOf(topicId)
 
         if (children.isEmpty()) {
-            TopicLevel.Path(topic.title, parentTitle, steps(units, done, current(done)))
+            TopicLevel.Path(topic.title, parentTitle, steps(units, done, current(done)), topic.description)
         } else {
             TopicLevel.Branch(topic.title, parentTitle, children.map { summary(course, it, done) })
         }

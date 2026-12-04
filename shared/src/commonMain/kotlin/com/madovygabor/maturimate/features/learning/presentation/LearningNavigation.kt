@@ -68,7 +68,7 @@ private val fractionMapSaver = Saver<Map<Long, Float>, String>(
     },
 )
 
-private val longMapSaver = Saver<Map<Long, Long>, String>(
+internal val longMapSaver = Saver<Map<Long, Long>, String>(
     save = { map -> map.entries.joinToString(",") { "${it.key}:${it.value}" } },
     restore = { raw ->
         raw.split(",").mapNotNull { entry ->
@@ -85,8 +85,9 @@ private val longMapSaver = Saver<Map<Long, Long>, String>(
  * level down to the path of a topic. Its own back stack lives inside the tab.
  *
  * At least `breakpoint-expanded` wide, [LearningTwoPaneSceneStrategy] shows the subjects on the left and the top
- * route's screen on the right, with the part switcher above the topics of a big part. The back stack is the same in
- * both layouts, so a change of width keeps every screen, its state and its place.
+ * route's screen on the right. The `Parts(subjectId)` route is the subject root ([SubjectRoot]): narrow it is the list
+ * of parts, wide it is the part tabs with the topics of the selected part. The back stack is never rewritten on a
+ * resize, so a change of width keeps every screen, its state and its place.
  */
 @Composable
 fun LearningNavigation(
@@ -107,11 +108,11 @@ fun LearningNavigation(
     var activeCards by remember { mutableStateOf(emptyList<SubjectCard>()) }
 
     val activeSubjectId = (backStack.getOrNull(1) as? Route.Main.Subject.Parts)?.subjectId
+    // the big part on the back stack (index 2); a topic there is always a big part
+    val stackPartId = (backStack.getOrNull(2) as? Route.Main.Subject.Topic)?.topicId
     val chromeState by chromeViewModel.state.collectAsState()
-    val leafPartIds = remember(chromeState, activeSubjectId) {
-        if (chromeState.subjectId != activeSubjectId) emptySet()
-        else chromeState.parts.filter { it.childTopics == 0 }.map { it.topic.id }.toSet()
-    }
+    val searchQuery by chromeViewModel.searchQuery.collectAsState()
+    val searchHits by chromeViewModel.searchHits.collectAsState()
 
     fun pop() {
         if (backStack.size > 1) backStack.removeLastOrNull()
@@ -127,22 +128,25 @@ fun LearningNavigation(
         lastPartBySubject = lastPartBySubject + (subjectId to partId)
     }
 
-    /** Opens [subjectId] at its last chosen part (or its first one): the wide layout's way into a subject. */
-    fun openSubjectAtPart(subjectId: Long) {
-        val firstPartId = activeCards.firstOrNull { it.subject.id == subjectId }?.progress?.firstPartId
-        val partId = lastPartBySubject[subjectId] ?: firstPartId
-        replaceFrom(1, listOfNotNull(Route.Main.Subject.Parts(subjectId), partId?.let(Route.Main.Subject::Topic)))
-    }
-
+    /** The narrow chooser: a part opens as its own level. */
     fun openPart(subjectId: Long, partId: Long) {
         rememberPart(subjectId, partId)
         backStack.add(Route.Main.Subject.Topic(partId))
     }
 
-    /** The part switcher: the chosen part takes the place of the shown one, so Back never walks through siblings. */
+    /**
+     * The tabs of the wide subject root: the chosen part is only remembered. If the stack holds the shown part, that
+     * route is dropped, so the root shows the chosen one; Back never walks through siblings.
+     */
     fun switchPart(subjectId: Long, partId: Long) {
         rememberPart(subjectId, partId)
-        replaceFrom(2, listOf(Route.Main.Subject.Topic(partId)))
+        if (backStack.size == 3 && backStack[2] is Route.Main.Subject.Topic) replaceFrom(2, emptyList())
+    }
+
+    /** A topic below the part of the wide root: the part goes on the stack too, so narrow has part grid and chooser. */
+    fun openFromRoot(subjectId: Long, partId: Long, childId: Long) {
+        rememberPart(subjectId, partId)
+        replaceFrom(2, listOf(Route.Main.Subject.Topic(partId), Route.Main.Subject.Topic(childId)))
     }
 
     fun openSearchHit(hit: TopicSearchHit) {
@@ -164,49 +168,31 @@ fun LearningNavigation(
 
     LaunchedEffect(activeSubjectId) { activeSubjectId?.let(chromeViewModel::show) }
 
-    // A remembered part that is gone after a content update gives way to the first part of the subject.
-    LaunchedEffect(chromeState, activeSubjectId) {
-        val state = chromeState
-        if (!state.loaded || state.subjectId != activeSubjectId || state.parts.isEmpty()) return@LaunchedEffect
-        val shownPart = backStack.getOrNull(2) as? Route.Main.Subject.Topic ?: return@LaunchedEffect
-        if (state.parts.none { it.topic.id == shownPart.topicId }) {
-            lastPartBySubject = lastPartBySubject - (state.subjectId ?: return@LaunchedEffect)
-            replaceFrom(2, listOf(Route.Main.Subject.Topic(state.parts.first().topic.id)))
-        }
+    // A part that is gone after a content update (remembered or on the stack) gives way to the first part.
+    val rememberedPartId = activeSubjectId?.let { lastPartBySubject[it] }
+    LaunchedEffect(chromeState, activeSubjectId, stackPartId, rememberedPartId) {
+        val subjectId = activeSubjectId ?: return@LaunchedEffect
+        if (!chromeState.loaded || chromeState.subjectId != subjectId || chromeState.parts.isEmpty()) return@LaunchedEffect
+        val ids = chromeState.parts.map { it.topic.id }
+        val remembered = lastPartBySubject[subjectId]
+        val rememberedGone = remembered != null && remembered !in ids
+        val stackGone = stackPartId != null && stackPartId !in ids
+        if (rememberedGone) lastPartBySubject = lastPartBySubject - subjectId
+        if (stackGone) replaceFrom(2, emptyList())
     }
 
-    val chrome: @Composable (Long, Long) -> Unit = remember {
-        { subjectId, partId ->
-            LaunchedEffect(Unit) { chromeViewModel.refresh() }
-            val state by chromeViewModel.state.collectAsState()
-            val searchQuery by chromeViewModel.searchQuery.collectAsState()
-            val searchHits by chromeViewModel.searchHits.collectAsState()
-            SubjectPartChrome(
-                subject = CatalogSubject.byId(subjectId),
-                parts = if (state.subjectId == subjectId) state.parts else emptyList(),
-                selectedPartId = partId,
-                onSelectPart = { if (it != partId) switchPart(subjectId, it) },
-                searchQuery = searchQuery,
-                searchHits = searchHits,
-                onSearchQueryChange = chromeViewModel::onSearchQueryChange,
-                onSearchHitClick = ::openSearchHit,
-            )
-        }
-    }
     val motion = remember { TwoPaneMotion() }
     val transitions = rememberNavTransitions()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val twoPane = maxWidth >= MaterialTheme.layout.breakpointExpanded
-        val strategy = remember(twoPane, leafPartIds) {
-            LearningTwoPaneSceneStrategy(twoPane, leafPartIds, chrome, motion)
-        }
+        val strategy = remember(twoPane) { LearningTwoPaneSceneStrategy(twoPane, motion) }
 
         // On a wide screen the subjects sit on the left: the first subject opens on the right once it is known.
         val onlySubjects = backStack.size == 1
         LaunchedEffect(twoPane, onlySubjects, activeCards) {
             val first = activeCards.firstOrNull() ?: return@LaunchedEffect
-            if (twoPane && backStack.size == 1) openSubjectAtPart(first.subject.id)
+            if (twoPane && backStack.size == 1) backStack.add(Route.Main.Subject.Parts(first.subject.id))
         }
 
         NavDisplay(
@@ -231,7 +217,7 @@ fun LearningNavigation(
                                 !twoPane -> backStack.add(Route.Main.Subject.Parts(subject.id))
                                 // the open subject again: back up to its part
                                 subject.id == activeSubjectId -> if (backStack.size > 3) replaceFrom(3, emptyList())
-                                else -> openSubjectAtPart(subject.id)
+                                else -> replaceFrom(1, listOf(Route.Main.Subject.Parts(subject.id)))
                             }
                         },
                         sidebar = inTwoPane,
@@ -242,12 +228,28 @@ fun LearningNavigation(
                     )
                 }
                 entry<Route.Main.Subject.Parts>(metadata = { learningRouteMetadata(it) }) { route ->
-                    SubjectPartsScreen(
+                    SubjectRoot(
                         subjectId = route.subjectId,
-                        subject = CatalogSubject.byId(route.subjectId),
+                        selectedPartId = selectedPartId(
+                            subjectId = route.subjectId,
+                            stackPart = stackPartId,
+                            remembered = lastPartBySubject[route.subjectId],
+                            chromeState = chromeState,
+                            firstPartId = activeCards.firstOrNull { it.subject.id == route.subjectId }?.progress?.firstPartId,
+                        ),
+                        chromeState = chromeState,
+                        searchQuery = searchQuery,
+                        searchHits = searchHits,
+                        onRefreshParts = chromeViewModel::refresh,
+                        onSearchQueryChange = chromeViewModel::onSearchQueryChange,
+                        onSwitchPart = { switchPart(route.subjectId, it) },
+                        onOpenPart = { openPart(route.subjectId, it) },
+                        onOpenChild = { part, child -> openFromRoot(route.subjectId, part, child) },
+                        onSearchHitClick = ::openSearchHit,
                         onBack = ::pop,
-                        onPartClick = { openPart(route.subjectId, it.topic.id) },
-                        showBackRow = !LocalInTwoPane.current,
+                        onOpenLesson = onOpenLesson,
+                        onOpenTest = onOpenTest,
+                        onSignUp = onSignUp,
                     )
                 }
                 entry<Route.Main.Subject.Topic>(metadata = { learningRouteMetadata(it) }) { route ->
@@ -260,7 +262,6 @@ fun LearningNavigation(
                         onTestClick = onOpenTest,
                         onSignUp = onSignUp,
                         onSearchHitClick = ::openSearchHit,
-                        embedded = LocalUnderPartChrome.current,
                     )
                 }
             },

@@ -27,8 +27,7 @@ class LearningTwoPaneSceneTest {
     private fun scene(
         entries: List<NavEntry<NavKey>>,
         twoPane: Boolean = true,
-        leafPartIds: Set<Long> = emptySet(),
-    ): Scene<NavKey>? = with(LearningTwoPaneSceneStrategy(twoPane, leafPartIds, { _, _ -> }, motion)) {
+    ): Scene<NavKey>? = with(LearningTwoPaneSceneStrategy(twoPane, motion)) {
         SceneStrategyScope<NavKey>().calculateScene(entries)
     }
 
@@ -47,59 +46,67 @@ class LearningTwoPaneSceneTest {
         assertSame(selection, partsScene.listEntry)
         assertSame(parts, partsScene.detailEntry)
         assertEquals(1L, partsScene.subjectId)
-        assertNull(partsScene.chromePartId)
         // Back leaves the tab: the subjects are already on the left
         assertEquals(emptyList(), partsScene.previousEntries)
+    }
 
-        val partScene = assertIs<LearningTwoPaneScene>(scene(listOf(selection, parts, part)))
-        assertSame(part, partScene.detailEntry)
-        assertEquals(10L, partScene.chromePartId)
-        assertEquals(emptyList(), partScene.previousEntries)
+    @Test
+    fun theRootDrawsBothThePartsRouteAndAPartRoute() {
+        val onlyParts = assertIs<LearningTwoPaneScene>(scene(listOf(selection, parts)))
+        val withPart = assertIs<LearningTwoPaneScene>(scene(listOf(selection, parts, part)))
+        assertSame(parts, withPart.detailEntry)
+        assertEquals(emptyList(), withPart.previousEntries)
+        // the part route is folded into the root: it is not drawn as a level of its own
+        assertEquals(listOf(selection, parts), withPart.entries)
+        assertEquals(onlyParts.key, withPart.key)
+        assertEquals(2, onlyParts.depth)
+        assertEquals(2, withPart.depth)
+        assertEquals(onlyParts, withPart)
     }
 
     @Test
     fun aDeeperTopicHasNoSwitcherAndGoesBackOneLevel() {
         val leafScene = assertIs<LearningTwoPaneScene>(scene(listOf(selection, parts, part, leaf)))
         assertSame(leaf, leafScene.detailEntry)
-        assertNull(leafScene.chromePartId)
         assertEquals(listOf(selection, parts, part), leafScene.previousEntries)
-        assertEquals(4, leafScene.depth)
+        assertEquals(3, leafScene.depth)
 
         val deeperScene = assertIs<LearningTwoPaneScene>(scene(listOf(selection, parts, part, leaf, deeper)))
         assertEquals(listOf(selection, parts, part, leaf), deeperScene.previousEntries)
+        assertEquals(4, deeperScene.depth)
     }
 
     @Test
-    fun aBigPartThatIsAPathHasNoSwitcherAndGoesBackToTheParts() {
-        val leafPart = assertIs<LearningTwoPaneScene>(scene(listOf(selection, parts, part), leafPartIds = setOf(10L)))
-        assertNull(leafPart.chromePartId)
-        assertEquals(listOf(selection, parts), leafPart.previousEntries)
+    fun aLeafPartIsFoldedIntoTheRootLikeAnyPart() {
+        // a part that is a path is also the root: it needs no special case in the scene
+        val leafPart = assertIs<LearningTwoPaneScene>(scene(listOf(selection, parts, leaf)))
+        assertSame(parts, leafPart.detailEntry)
+        assertEquals(emptyList(), leafPart.previousEntries)
     }
 
     @Test
     fun scenesAreEqualByTheirEntriesNotTheirLambdas() {
-        val first = scene(listOf(selection, parts, part))
-        val again = with(LearningTwoPaneSceneStrategy(true, emptySet(), { _, _ -> }, TwoPaneMotion())) {
-            SceneStrategyScope<NavKey>().calculateScene(listOf(selection, parts, part))
+        val first = scene(listOf(selection, parts, part, leaf))
+        val again = with(LearningTwoPaneSceneStrategy(true, TwoPaneMotion())) {
+            SceneStrategyScope<NavKey>().calculateScene(listOf(selection, parts, part, leaf))
         }
         assertEquals(first, again)
         assertEquals(first.hashCode(), again.hashCode())
-        assertNotEquals(first, scene(listOf(selection, parts, part, leaf)))
-        assertNotEquals(first, scene(listOf(selection, parts, part), leafPartIds = setOf(10L)))
+        assertNotEquals(first, scene(listOf(selection, parts, part, leaf, deeper)))
+        assertNotEquals(first, scene(listOf(selection, parts)))
     }
 
     @Test
     fun theRightPaneMotionFollowsTheChange() {
-        val partScene = scene(listOf(selection, parts, part)) as LearningTwoPaneScene
-        val leafScene = scene(listOf(selection, parts, part, leaf)) as LearningTwoPaneScene
-        val siblingScene = scene(listOf(selection, parts, entry(Route.Main.Subject.Topic(20L)))) as LearningTwoPaneScene
+        val rootScene = scene(listOf(selection, parts, part)) as LearningTwoPaneScene
+        val childScene = scene(listOf(selection, parts, part, leaf)) as LearningTwoPaneScene
         val otherSubject = scene(listOf(selection, entry(Route.Main.Subject.Parts(2L)), entry(Route.Main.Subject.Topic(30L))))
             as LearningTwoPaneScene
 
-        assertEquals(RightPaneMotion.NONE, rightPaneMotion(null, partScene))
-        assertEquals(RightPaneMotion.FORWARD, rightPaneMotion(partScene, leafScene))
-        assertEquals(RightPaneMotion.BACK, rightPaneMotion(leafScene, partScene))
-        assertEquals(RightPaneMotion.CROSSFADE, rightPaneMotion(partScene, siblingScene))
-        assertEquals(RightPaneMotion.CROSSFADE, rightPaneMotion(leafScene, otherSubject))
+        assertEquals(RightPaneMotion.NONE, rightPaneMotion(null, rootScene))
+        assertEquals(RightPaneMotion.FORWARD, rightPaneMotion(rootScene, childScene))
+        assertEquals(RightPaneMotion.BACK, rightPaneMotion(childScene, rootScene))
+        assertEquals(RightPaneMotion.CROSSFADE, rightPaneMotion(childScene, otherSubject))
+        assertEquals(RightPaneMotion.CROSSFADE, rightPaneMotion(rootScene, otherSubject))
     }
 }

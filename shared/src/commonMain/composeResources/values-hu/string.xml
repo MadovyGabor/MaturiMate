@@ -233,8 +233,11 @@
     <string name="learning_topics_hint">Válassz egy témát. Mindegyikben leckék, mini tesztek és egy témazáró vár.</string>
     <string name="learning_topics_empty">Ebben a részben még nincsenek témák.</string>
     <string name="learning_path_empty">Ebben a témában még nincsenek lépések.</string>
-    <string name="learning_steps_done">%1$d / %2$d lépés kész</string>
-    <string name="learning_step_lesson_meta">Lecke · %1$d perc</string>
+    <string name="learning_step_minutes">%1$d perc</string>
+    <string name="learning_step_type_lesson">Lecke</string>
+    <string name="learning_step_type_mini">Mini teszt</string>
+    <string name="learning_step_type_block">Blokk-teszt</string>
+    <string name="learning_step_type_final">Záró teszt</string>
     <string name="learning_step_tasks_meta">%1$d feladat</string>
     <string name="learning_step_done">Kész</string>
     <string name="learning_step_next">Következő</string>
@@ -286,6 +289,7 @@
     <string name="test_locked">Előbb fejezd be az előző lépést.</string>
     <string name="lesson_next_test">Mehet a teszt</string>
     <string name="learning_steps_fraction">%1$d / %2$d</string>
+    <string name="learning_part_topics">%1$d téma</string>
     <string name="learning_part_meta">%1$d téma · %2$d lépés</string>
     <string name="learning_topic_meta">%1$d lecke · %2$d teszt</string>
     <string name="test_answer_here">Írd ide…</string>
@@ -301,7 +305,7 @@
     <string name="test_exit_message">A félbehagyott teszt nem számít bele a haladásba.</string>
     <string name="test_exit_confirm">Kilépés</string>
     <string name="test_exit_stay">Folytatom</string>
-    <string name="learning_jump_to_current">Ugrás az aktuálishoz</string>
+    <string name="learning_jump_to_current">Ugrás a következő lépésre</string>
 
     <!-- Home screen (8.4) -->
     <string name="home_greeting">Szia, %1$s!</string>

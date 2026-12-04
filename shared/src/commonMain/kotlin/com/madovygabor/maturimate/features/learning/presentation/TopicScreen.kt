@@ -136,6 +136,7 @@ fun TopicContent(
                 subjectName = subjectName,
                 onBack = onBack,
                 onStepClick = onStepClick,
+                showBackRow = !embedded,
             )
         }
     }

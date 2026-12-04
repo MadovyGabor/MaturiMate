@@ -352,6 +352,10 @@ private fun SubjectCardItem(
         onClick = if (progress != null) onClick else null,
         compact = compact,
         selected = selected,
+        // in the side pane the subject is the parent of the topics: a larger name, and cards without progress
+        // ("Hamarosan") are all one size
+        titleStyle = if (compact) MaterialTheme.typography.titleLarge else null,
+        minHeight = if (compact && progress == null) MaterialTheme.layout.choiceCardMinHeight + MaterialTheme.spacing.space6 else null,
     )
 }
 

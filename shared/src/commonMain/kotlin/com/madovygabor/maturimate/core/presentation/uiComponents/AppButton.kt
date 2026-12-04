@@ -66,6 +66,8 @@ fun AppButton(
     compact: Boolean = false,
     /** Work is under way: a spinner before the text, and the button does not react (the text stays, so the width does not jump). */
     loading: Boolean = false,
+    /** A small decorative icon before the text, for example an arrow. */
+    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     val layout = MaterialTheme.layout
     val source = remember { MutableInteractionSource() }
@@ -86,6 +88,7 @@ fun AppButton(
                 strokeWidth = layout.borderThick,
                 color = LocalContentColor.current,
             )
+            if (leadingIcon != null && !loading) androidx.compose.material3.Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(layout.iconSmall))
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }

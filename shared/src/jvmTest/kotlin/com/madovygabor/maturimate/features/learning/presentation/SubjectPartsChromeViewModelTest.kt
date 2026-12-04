@@ -7,7 +7,14 @@ import com.madovygabor.maturimate.testutil.flushMain
 import com.madovygabor.maturimate.testutil.runOnMain
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
+import com.madovygabor.maturimate.core.domain.error.OperationResult
+import com.madovygabor.maturimate.features.learning.domain.LearningCourse
+import com.madovygabor.maturimate.features.learning.domain.LearningError
+import com.madovygabor.maturimate.features.learning.domain.ProgressRepository
+import com.madovygabor.maturimate.features.learning.domain.model.UnitProgress
+import com.madovygabor.maturimate.testutil.unsupported
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SubjectPartsChromeViewModelTest : LearningViewModelTestBase() {
@@ -71,5 +78,36 @@ class SubjectPartsChromeViewModelTest : LearningViewModelTestBase() {
         // showing the same subject again keeps what is loaded
         viewModel.show(1L)
         assertEquals(1, viewModel.state.value.parts.single().steps.done)
+    }
+
+    @Test
+    fun aFailedFirstReadIsMarkedFailed() = runOnMain {
+        val viewModel = SubjectPartsChromeViewModel(course(fails = true))
+        viewModel.show(1L)
+        val state = viewModel.state.awaitFirst { it.loaded }
+        assertTrue(state.failed)
+        assertTrue(state.parts.isEmpty())
+    }
+
+    @Test
+    fun aFailedLaterReadKeepsThePartsAndIsNotFailed() = runOnMain {
+        var failing = false
+        val course = LearningCourse(
+            content,
+            object : ProgressRepository by unsupported<ProgressRepository>() {
+                override suspend fun unitProgress(): OperationResult<List<UnitProgress>, LearningError> =
+                    if (failing) OperationResult.Error(LearningError.DATABASE_ERROR) else OperationResult.Success(emptyList())
+            },
+        )
+        val viewModel = SubjectPartsChromeViewModel(course)
+        viewModel.show(1L)
+        assertEquals(1, viewModel.state.awaitFirst { it.loaded }.parts.size)
+
+        failing = true
+        viewModel.refresh()
+        flushMain()
+        awaitCondition { viewModel.state.value.loaded }
+        assertEquals(1, viewModel.state.value.parts.size)
+        assertFalse(viewModel.state.value.failed)
     }
 }

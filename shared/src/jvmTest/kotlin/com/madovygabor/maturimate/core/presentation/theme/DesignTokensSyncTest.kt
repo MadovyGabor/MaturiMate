@@ -178,6 +178,7 @@ class DesignTokensSyncTest {
         val layout = Layout()
         val codeLayout = mapOf(
             "breakpoint-medium" to layout.breakpointMedium.value,
+            "breakpoint-three-columns" to layout.breakpointThreeColumns.value,
             "breakpoint-expanded" to layout.breakpointExpanded.value,
             "content-max-width" to layout.contentMaxWidth.value,
             "dialog-max-width" to layout.dialogMaxWidth.value,
@@ -198,8 +199,14 @@ class DesignTokensSyncTest {
             "logo-small" to layout.logoSmall.value,
             "path-line" to layout.pathLine.value,
             "path-node" to layout.pathNode.value,
+            "path-node-block" to layout.pathNodeBlock.value,
+            "path-node-final" to layout.pathNodeFinal.value,
+            "path-group-marker" to layout.pathGroupMarker.value,
+            "path-lock-badge" to layout.pathLockBadge.value,
             "path-node-small" to layout.pathNodeSmall.value,
             "progress-ring" to layout.progressRing.value,
+            "progress-ring-large" to layout.progressRingLarge.value,
+            "topic-card-min-height" to layout.topicCardMinHeight.value,
             "progress-ring-stroke" to layout.progressRingStroke.value,
             "goal-ring" to layout.goalRing.value,
             "goal-ring-stroke" to layout.goalRingStroke.value,

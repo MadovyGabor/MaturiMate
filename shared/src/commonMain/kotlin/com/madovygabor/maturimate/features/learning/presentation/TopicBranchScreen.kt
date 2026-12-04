@@ -57,8 +57,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Nested topic list inside a subject part or parent topic ([TopicLevel.Branch]). [embedded] is the list under the
- * part switcher of the wide subjects tab: without the back row, the title, the hint and the search button, which the
- * switcher above already shows.
+ * part switcher of the wide subjects tab: without the back row, the title and the search button, which the
+ * switcher above already shows; the hint is the first line of the list (shown once, not in the switcher).
  */
 @Composable
 internal fun TopicBranchScreen(
@@ -75,21 +75,37 @@ internal fun TopicBranchScreen(
     val spacing = MaterialTheme.spacing
     val layout = MaterialTheme.layout
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val columns = if (maxWidth >= layout.breakpointMedium) 2 else 1
+        val columns = when {
+            maxWidth >= layout.breakpointThreeColumns -> 3
+            maxWidth >= layout.breakpointMedium -> 2
+            else -> 1
+        }
         val branchListState = rememberLazyListState()
         val showSearch = !embedded && level.topics.isNotEmpty()
+        // the wide grid gets more air between its cards than the phone list
+        val itemSpacing = if (columns >= 2) spacing.space4 else spacing.space3
         var searchOpen by rememberSaveable(level.title) { mutableStateOf(false) }
         LazyColumn(
             state = branchListState,
             modifier = Modifier.widthIn(max = layout.contentMaxWidth * 2).fillMaxWidth(),
             contentPadding = PaddingValues(
-                start = spacing.space4,
-                top = spacing.space4,
-                end = spacing.space4,
-                bottom = if (showSearch) layout.touchTarget + spacing.space8 else spacing.space4,
+                start = if (embedded) spacing.space6 else spacing.space4,
+                top = if (embedded) spacing.space6 else spacing.space4,
+                end = if (embedded) spacing.space6 else spacing.space4,
+                bottom = if (showSearch) layout.touchTarget + spacing.space8 else if (embedded) spacing.space6 else spacing.space4,
             ),
-            verticalArrangement = Arrangement.spacedBy(spacing.space3),
+            verticalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {
+            if (embedded && level.topics.isNotEmpty()) {
+                // the part switcher above holds the title and the search; the hint sits between it and the grid
+                item(key = "hint") {
+                    Text(
+                        stringResource(Res.string.learning_topics_hint),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (!embedded) {
                 item(key = "header") {
                     Column(verticalArrangement = Arrangement.spacedBy(spacing.space1)) {
@@ -117,7 +133,7 @@ internal fun TopicBranchScreen(
                     branchTopicItems(
                         topics = level.topics,
                         columns = columns,
-                        itemSpacing = spacing.space3,
+                        itemSpacing = itemSpacing,
                         onTopicClick = onTopicClick,
                     )
                 } else {
@@ -132,7 +148,7 @@ internal fun TopicBranchScreen(
                         branchTopicItems(
                             topics = sectionTopics,
                             columns = columns,
-                            itemSpacing = spacing.space3,
+                            itemSpacing = itemSpacing,
                             onTopicClick = onTopicClick,
                         )
                     }
@@ -202,7 +218,7 @@ private fun LazyListScope.branchTopicItems(
             TopicRow(summary, compact = true, onClick = { onTopicClick(summary) })
         }
     } else {
-        val rows = topics.chunked(2)
+        val rows = topics.chunked(columns)
         items(rows, key = { it.first().topic.id }) { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
@@ -216,7 +232,7 @@ private fun LazyListScope.branchTopicItems(
                         onClick = { onTopicClick(summary) },
                     )
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -233,9 +249,10 @@ private fun TopicRow(
     AppProgressCard(
         title = summary.topic.title,
         modifier = modifier,
-        // the topics inside a part omit the description on phones to stay crisp and scannable
+        // phones keep the name and the line about what is in it; the wide grid shows the name and a short
+        // description, as the ring already says how far the student has got
         subtitle = if (compact) null else summary.topic.description,
-        meta = when {
+        meta = if (!compact) null else when {
             summary.childTopics > 0 -> stringResource(Res.string.learning_part_meta, summary.childTopics, summary.steps.total)
             else -> stringResource(Res.string.learning_topic_meta, summary.lessons, summary.tests)
         },
@@ -247,6 +264,7 @@ private fun TopicRow(
         ),
         onClick = onClick,
         compact = compact,
+        raised = !compact,
     )
 }
 

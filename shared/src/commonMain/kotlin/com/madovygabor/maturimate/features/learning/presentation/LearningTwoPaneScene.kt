@@ -1,6 +1,5 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -8,11 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -20,7 +17,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -38,9 +34,6 @@ import com.madovygabor.maturimate.core.presentation.theme.motion
 
 /** True inside the two-pane scene of the subjects tab: a screen there leaves out what the scene already shows. */
 internal val LocalInTwoPane = staticCompositionLocalOf { false }
-
-/** True for the topics of a big part shown under the part switcher of the two-pane scene. */
-internal val LocalUnderPartChrome = staticCompositionLocalOf { false }
 
 /** The route of a subjects-tab entry, put in its metadata so the scene strategy can read it. */
 internal object LearningRouteKey : NavMetadataKey<NavKey>
@@ -63,30 +56,29 @@ internal fun rightPaneMotion(from: LearningTwoPaneScene?, to: LearningTwoPaneSce
     from.subjectId != to.subjectId -> RightPaneMotion.CROSSFADE
     to.depth > from.depth -> RightPaneMotion.FORWARD
     to.depth < from.depth -> RightPaneMotion.BACK
-    // a sibling part chosen in the part switcher, or a refresh of the same level
+    // another part chosen in the tabs, or a refresh of the same level
     else -> RightPaneMotion.CROSSFADE
 }
 
 /**
- * The wide subjects tab: the subjects on the left ([listEntry], the `Selection` route) and the top route's screen on
- * the right ([detailEntry]). At the level of a big part, [chrome] (the part switcher) sits above the topics.
- * The left pane never moves; only the right pane animates.
+ * The wide subjects tab: the subjects on the left ([listEntry], the `Selection` route) and [detailEntry] on the right.
+ * At the root of a subject the detail is the `Parts` route, which in the wide layout draws the part tabs and the topics
+ * of the selected part itself (see `SubjectRoot`); deeper, it is the top topic route. The left pane never moves; only
+ * the right pane animates.
  */
 internal class LearningTwoPaneScene(
     val listEntry: NavEntry<NavKey>,
     val detailEntry: NavEntry<NavKey>,
     override val previousEntries: List<NavEntry<NavKey>>,
     val subjectId: Long,
-    /** The number of routes on the back stack: deeper is larger. */
+    /** How deep the right pane is: 2 for the subject root, deeper for a topic below the part. */
     val depth: Int,
-    /** The big part whose part switcher shows above the topics; null when there is none. */
-    val chromePartId: Long?,
-    private val chrome: @Composable (subjectId: Long, partId: Long) -> Unit,
     private val motion: TwoPaneMotion,
 ) : Scene<NavKey> {
 
     override val key: Any = "learning-two-pane:${detailEntry.contentKey}"
 
+    // the part route folded into the root is left out: nothing draws it, it only stays on the back stack
     override val entries: List<NavEntry<NavKey>> = listOf(listEntry, detailEntry)
 
     override val content: @Composable () -> Unit = { Content() }
@@ -107,37 +99,26 @@ internal class LearningTwoPaneScene(
                     slideInHorizontally(themeMotion.spec(themeMotion.durationMedium)) { -offsetPx }
             }
         }
-        // While this scene leaves, its chrome is hidden: the chrome of the new scene shows in the same place.
-        val leaving = animatedScope.transition.targetState != EnterExitState.Visible
 
         CompositionLocalProvider(LocalInTwoPane provides true) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.width(layout.sidePanelWidth).fillMaxHeight()) {
                     listEntry.Content()
                 }
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    if (chromePartId != null) {
-                        Box(Modifier.graphicsLayer { alpha = if (leaving) 0f else 1f }) {
-                            chrome(subjectId, chromePartId)
-                        }
-                    }
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .then(
-                                with(animatedScope) {
-                                    Modifier.animateEnterExit(
-                                        enter = enter,
-                                        exit = fadeOut(themeMotion.spec(themeMotion.durationShort)),
-                                    )
-                                }
-                            ),
-                    ) {
-                        CompositionLocalProvider(LocalUnderPartChrome provides (chromePartId != null)) {
-                            detailEntry.Content()
-                        }
-                    }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .then(
+                            with(animatedScope) {
+                                Modifier.animateEnterExit(
+                                    enter = enter,
+                                    exit = fadeOut(themeMotion.spec(themeMotion.durationShort)),
+                                )
+                            }
+                        ),
+                ) {
+                    detailEntry.Content()
                 }
             }
         }
@@ -146,17 +127,13 @@ internal class LearningTwoPaneScene(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is LearningTwoPaneScene) return false
-        return key == other.key &&
-            entries == other.entries &&
-            previousEntries == other.previousEntries &&
-            chromePartId == other.chromePartId
+        return key == other.key && entries == other.entries && previousEntries == other.previousEntries
     }
 
-    override fun hashCode(): Int =
-        ((key.hashCode() * 31 + entries.hashCode()) * 31 + previousEntries.hashCode()) * 31 + chromePartId.hashCode()
+    override fun hashCode(): Int = (key.hashCode() * 31 + entries.hashCode()) * 31 + previousEntries.hashCode()
 
     override fun toString(): String =
-        "LearningTwoPaneScene(key=$key, depth=$depth, chromePartId=$chromePartId, previousEntries=${previousEntries.size})"
+        "LearningTwoPaneScene(key=$key, depth=$depth, previousEntries=${previousEntries.size})"
 }
 
 /**
@@ -164,15 +141,12 @@ internal class LearningTwoPaneScene(
  * subject is open: `[Selection, Parts(s), …]`. Anything else (a narrow tab, or only `Selection`) falls back to a
  * single pane. One screen is one route on one back stack; only the layout changes with the width.
  *
- * Back inside the two panes: from the parts of a subject, or from a big part under the part switcher, Back leaves
- * the tab (the subjects are already on the left); from a deeper topic it goes one level up.
- *
- * [leafPartIds] are the big parts without topics below them: they show their path, without the part switcher.
+ * `[Selection, Parts]` and `[Selection, Parts, Topic(part)]` both draw the subject root (the `Parts` entry), which
+ * shows the part itself; Back there leaves the tab (the subjects are already on the left). A deeper stack draws its
+ * top route and Back goes one level up, so a topic below a part returns to the root at that part.
  */
 internal class LearningTwoPaneSceneStrategy(
     private val twoPane: Boolean,
-    private val leafPartIds: Set<Long>,
-    private val chrome: @Composable (subjectId: Long, partId: Long) -> Unit,
     private val motion: TwoPaneMotion,
 ) : SceneStrategy<NavKey> {
 
@@ -180,17 +154,13 @@ internal class LearningTwoPaneSceneStrategy(
         if (!twoPane || entries.size < 2) return null
         if (entries[0].metadata[LearningRouteKey] !is Route.Main.Subject.Selection) return null
         val parts = entries[1].metadata[LearningRouteKey] as? Route.Main.Subject.Parts ?: return null
-        val partId = (entries.getOrNull(2)?.metadata?.get(LearningRouteKey) as? Route.Main.Subject.Topic)?.topicId
-        val chromePartId = partId?.takeIf { entries.size == 3 && it !in leafPartIds }
-        val previousEntries = if (entries.size == 2 || chromePartId != null) emptyList() else entries.dropLast(1)
+        val atRoot = entries.size <= 3
         return LearningTwoPaneScene(
             listEntry = entries[0],
-            detailEntry = entries.last(),
-            previousEntries = previousEntries,
+            detailEntry = if (atRoot) entries[1] else entries.last(),
+            previousEntries = if (atRoot) emptyList() else entries.dropLast(1),
             subjectId = parts.subjectId,
-            depth = entries.size,
-            chromePartId = chromePartId,
-            chrome = chrome,
+            depth = if (atRoot) 2 else entries.size - 1,
             motion = motion,
         )
     }
