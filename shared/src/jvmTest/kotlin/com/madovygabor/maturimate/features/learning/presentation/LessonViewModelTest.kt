@@ -44,7 +44,7 @@ class LessonViewModelTest {
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
         topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
-        learningUnitQueries.insert(Learning_unit(50, 10, "SUMMARY", "Szóképek", null, 3, 5, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(50, 10, "SUMMARY", "Szóképek", null, 3, 5, 10, 1, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(50, 1, "Mi a szókép?"))
         learningUnitQueries.insertBlock(Page_block(50, 1, 1, "PARAGRAPH", "Rövid szöveg."))
         learningUnitQueries.insertPage(Unit_page(50, 2, "Hasonlat"))
@@ -52,9 +52,9 @@ class LessonViewModelTest {
         learningUnitQueries.insertBlock(Page_block(50, 2, 1, "PARAGRAPH", List(450) { "szó" }.joinToString(" ")))
         learningUnitQueries.insertPage(Unit_page(50, 3, null))
         learningUnitQueries.insertBlock(Page_block(50, 3, 1, "TIP", "Tipp."))
-        learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 2, true, 0))
+        learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 2, true, 0, null))
         // a last lesson with no test after it
-        learningUnitQueries.insert(Learning_unit(60, 10, "SUMMARY", "Utolsó lecke", null, 3, 5, 10, 9, true, 0))
+        learningUnitQueries.insert(Learning_unit(60, 10, "SUMMARY", "Utolsó lecke", null, 3, 5, 10, 9, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(60, 1, null))
         learningUnitQueries.insertBlock(Page_block(60, 1, 1, "PARAGRAPH", "Szöveg."))
     }

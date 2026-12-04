@@ -36,11 +36,13 @@
     "options": [
       {
         "label": "I",
-        "text": "igaz"
+        "text": "igaz",
+        "is_true": true
       },
       {
         "label": "H",
-        "text": "hamis"
+        "text": "hamis",
+        "is_true": false
       }
     ],
     "key": [

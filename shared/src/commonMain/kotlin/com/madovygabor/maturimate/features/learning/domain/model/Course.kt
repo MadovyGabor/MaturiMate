@@ -18,6 +18,19 @@ data class StepCount(val done: Int, val total: Int) {
 
 enum class StepKind { LESSON, MINI_TEST, TOPIC_TEST, FINAL_TEST }
 
+/**
+ * The kind of a step, from the data of the unit alone: a lesson, a mini test, a block test (practice kind TOPIC) or
+ * the closing test of a topic (FINAL). The one place: the path of a topic and the Continue card both use it.
+ */
+fun LearningUnit.stepKind(): StepKind = when (this) {
+    is LearningUnit.Summary -> StepKind.LESSON
+    is LearningUnit.Practice -> when (kind) {
+        PracticeKind.MINI -> StepKind.MINI_TEST
+        PracticeKind.TOPIC -> StepKind.TOPIC_TEST
+        PracticeKind.FINAL -> StepKind.FINAL_TEST
+    }
+}
+
 /** [CURRENT] is the first step not done yet; every step after it is [TODO]. */
 /** [SIGN_UP]: the next step of a guest who has done the first lesson: signing up comes first (roadmap 12.5). */
 enum class StepState { DONE, CURRENT, TODO, SIGN_UP }

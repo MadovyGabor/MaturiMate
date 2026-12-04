@@ -1,0 +1,15 @@
+{
+  "learning_unit_id": 302,
+  "title": "Ismétlő alakzatok",
+  "group": "Ismétlő alakzatok",
+  "practice_kind": "TOPIC",
+  "estimated_minutes": 3,
+  "round_size": 2,
+  "sort_order": 3,
+  "is_published": true,
+  "source_type": "OWN",
+  "tasks": [
+    { "task_id": 3001 },
+    { "task_id": 3002 }
+  ]
+}

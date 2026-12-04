@@ -1,0 +1,14 @@
+{
+  "learning_unit_id": 305,
+  "title": "Alakzatok",
+  "practice_kind": "FINAL",
+  "estimated_minutes": 3,
+  "round_size": 2,
+  "sort_order": 6,
+  "is_published": true,
+  "source_type": "OWN",
+  "tasks": [
+    { "task_id": 3001 },
+    { "task_id": 3002 }
+  ]
+}

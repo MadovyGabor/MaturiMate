@@ -174,7 +174,7 @@ class LearningNavigationTest : LearningViewModelTestBase() {
     }
 
     private fun ContentDatabase.lesson(id: Long, topicId: Long, title: String) {
-        learningUnitQueries.insert(Learning_unit(id, topicId, "SUMMARY", title, null, 3, 5, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(id, topicId, "SUMMARY", title, null, 3, 5, 10, 1, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(id, 1, null))
         learningUnitQueries.insertBlock(Page_block(id, 1, 1, "PARAGRAPH", "Szöveg"))
     }

@@ -45,22 +45,22 @@ class ContentRepositoryImplTest {
         taskFormatQueries.insert(Task_format(3, "TRUE_FALSE", "True or false", "CHOICE", null))
         // true comes first in the file, though "H" sorts before "I"
         taskQueries.insert(Task(102, 11, 3, "Igaz?", null, 1, null, true, false, 0))
-        taskQueries.insertOption(Task_option(10201, 102, "ANSWER", "I", "igaz", null))
-        taskQueries.insertOption(Task_option(10202, 102, "ANSWER", "H", "hamis", null))
+        taskQueries.insertOption(Task_option(10201, 102, "ANSWER", "I", "igaz", null, true))
+        taskQueries.insertOption(Task_option(10202, 102, "ANSWER", "H", "hamis", null, false))
         taskQueries.insertKey(Task_key(102, 1, null, 10201))
         taskQueries.insert(Task(100, 11, 1, "Párosítsd!", null, 2, null, true, false, 0))
-        taskQueries.insertOption(Task_option(10001, 100, "PROMPT", "1", "Olyan, mint a tűz.", null))
-        taskQueries.insertOption(Task_option(10002, 100, "ANSWER", "A", "hasonlat", "A hasonlat összehasonlít."))
+        taskQueries.insertOption(Task_option(10001, 100, "PROMPT", "1", "Olyan, mint a tűz.", null, null))
+        taskQueries.insertOption(Task_option(10002, 100, "ANSWER", "A", "hasonlat", "A hasonlat összehasonlít.", null))
         taskQueries.insertKey(Task_key(100, 1, 10001, 10002))
         taskQueries.insert(Task(101, 11, 2, "A metafora [[1]].", null, 1, null, false, false, 0))
         taskQueries.insertAcceptedAnswer(Task_accepted_answer(10101, 101, 1, "azonosít", false))
-        learningUnitQueries.insert(Learning_unit(50, 11, "SUMMARY", "Mi a szókép?", null, 3, 5, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(50, 11, "SUMMARY", "Mi a szókép?", null, 3, 5, 10, 1, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(50, 1, "Mi a szókép?"))
         learningUnitQueries.insertPage(Unit_page(50, 2, null))
         learningUnitQueries.insertBlock(Page_block(50, 2, 1, "TIP", "Keresd a *mint* szót."))
         learningUnitQueries.insertBlock(Page_block(50, 1, 2, "EXAMPLE", "Te vagy a napom."))
         learningUnitQueries.insertBlock(Page_block(50, 1, 1, "PARAGRAPH", "A **szókép**..."))
-        learningUnitQueries.insert(Learning_unit(51, 11, "PRACTICE", "Gyakorlás", "MINI", 4, 1, 10, 2, true, 0))
+        learningUnitQueries.insert(Learning_unit(51, 11, "PRACTICE", "Gyakorlás", "MINI", 4, 1, 10, 2, true, 0, "Szóképek"))
         learningUnitQueries.insertUnitTask(Unit_task(51, 101, 1, false))
         learningUnitQueries.insertUnitTask(Unit_task(51, 100, 2, true))
     }
@@ -84,7 +84,7 @@ class ContentRepositoryImplTest {
 
     @Test
     fun aHiddenTopicOrUnitIsNotFoundByItsId() = runBlocking {
-        database.learningUnitQueries.insert(Learning_unit(52, 11, "SUMMARY", "Rejtett lecke", null, 3, 5, 10, 3, false, 0))
+        database.learningUnitQueries.insert(Learning_unit(52, 11, "SUMMARY", "Rejtett lecke", null, 3, 5, 10, 3, false, 0, null))
 
         assertEquals(OperationResult.Error(LearningError.NOT_FOUND), repository.topic(12))
         assertEquals(OperationResult.Error(LearningError.NOT_FOUND), repository.unit(52))
@@ -108,6 +108,21 @@ class ContentRepositoryImplTest {
         assertIs<LearningUnit.Practice>(practice)
         assertEquals(PracticeKind.MINI, practice.kind)
         assertEquals(1, practice.roundSize)
+    }
+
+    @Test
+    fun theGroupOfAStepIsMapped() = runBlocking {
+        val (lesson, practice) = repository.units(11).data()
+        assertEquals(null, lesson.group)
+        assertEquals("Szóképek", practice.group)
+        assertEquals("Szóképek", repository.unit(51).data().group)
+    }
+
+    @Test
+    fun trueFalseOptionsKeepTheirMeaningWhateverTheLabel() = runBlocking {
+        assertEquals(mapOf("I" to true, "H" to false), repository.task(102).data().options.associate { it.label to it.isTrue })
+        // every other format has no is_true
+        assertEquals(listOf<Boolean?>(null, null), repository.task(100).data().options.map { it.isTrue })
     }
 
     @Test

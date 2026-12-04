@@ -63,13 +63,13 @@ class PracticeCatalogTest {
     }
 
     private fun ContentDatabase.lesson(id: Long, topic: Long, order: Long) {
-        learningUnitQueries.insert(Learning_unit(id, topic, "SUMMARY", "Lecke $id", null, 3, 5, 10, order, true, 0))
+        learningUnitQueries.insert(Learning_unit(id, topic, "SUMMARY", "Lecke $id", null, 3, 5, 10, order, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(id, 1, null))
         learningUnitQueries.insertBlock(Page_block(id, 1, 1, "PARAGRAPH", "Szöveg"))
     }
 
     private fun ContentDatabase.practice(id: Long, topic: Long, order: Long, kind: String, vararg tasks: Long) {
-        learningUnitQueries.insert(Learning_unit(id, topic, "PRACTICE", "Teszt $id", kind, 4, 3, 10, order, true, 0))
+        learningUnitQueries.insert(Learning_unit(id, topic, "PRACTICE", "Teszt $id", kind, 4, 3, 10, order, true, 0, null))
         tasks.forEachIndexed { index, task ->
             // the task row is shared between units; the first unit that uses it creates it (103 is switched off)
             if (taskQueries.selectById(task).executeAsOneOrNull() == null) {

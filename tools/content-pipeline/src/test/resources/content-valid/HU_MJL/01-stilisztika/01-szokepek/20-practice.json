@@ -1,6 +1,7 @@
 {
   "learning_unit_id": 101,
   "title": "Gyakorlás",
+  "group": "Szóképek",
   "practice_kind": "TOPIC",
   "estimated_minutes": 4,
   "round_size": 3,

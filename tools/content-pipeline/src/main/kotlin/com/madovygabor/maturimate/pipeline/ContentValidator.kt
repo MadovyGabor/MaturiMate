@@ -24,6 +24,7 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
         val formats = content.taskFormats.associateBy { it.code }
         val tagNames = content.tags.map { it.name }.toSet()
         content.tasks.forEach { checkTask(it, formats, tagNames) }
+        checkTagSpelling(content)
         checkUnits(content)
         checkUniqueIds(content)
         return errors.toList()
@@ -68,8 +69,9 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
     }
 
     /**
-     * The app shows the type of a step as a chip and the group above its cards, so the title of a step must not
-     * repeat them (content guide, "Step titles and where text is shown"). Only a warning: the app still strips them.
+     * The title of a step is the text every screen shows as it is: no type word (the app shows the type as a chip) and
+     * no group (a separate field, `group`). See the content guide, "Step titles and where text is shown".
+     * A type word at the start is only an author lint (warning); " · " is an error.
      */
     private fun checkStepTitleStyle(where: String, unitId: Long, title: String) {
         val prefix = STEP_TYPE_PREFIX.find(title.trim())?.value
@@ -77,8 +79,15 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
             warningList += "$where (unit $unitId): step title \"$title\" starts with the step type (\"$prefix\"); the app shows the type as a chip, so leave it out of the title"
         }
         if (title.contains(STEP_GROUP_SEPARATOR)) {
-            warningList += "$where (unit $unitId): step title \"$title\" contains \"$STEP_GROUP_SEPARATOR\"; the group (sub-topic) is shown by the app above the step, so do not write it into the title"
+            error(where, "unit $unitId: step title \"$title\" contains \"$STEP_GROUP_SEPARATOR\"; the group (sub-topic or block) is its own field, so write it as `group` and keep only the real title here")
         }
+    }
+
+    private fun checkStepGroupText(where: String, unitId: Long, group: String?) {
+        if (group == null) return
+        if (group.isBlank()) error(where, "unit $unitId: group is empty; leave the field out for a step without a group")
+        length(where, "group", group, 200)
+        if (group.contains(STEP_GROUP_SEPARATOR)) error(where, "unit $unitId: group \"$group\" contains \"$STEP_GROUP_SEPARATOR\"; a group is one plain name")
     }
 
     private fun checkTopics(content: ContentSet) {
@@ -102,9 +111,6 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
         (content.summaries.filter { it.topicId in nonLeaf }.map { it.source } +
             content.practices.filter { it.topicId in nonLeaf && it.file.practiceKind != "FINAL" }.map { it.source }).forEach {
             error(describe(it), "learning units must be in a leaf topic (this topic has sub-topics; only FINAL tests belong to it)")
-        }
-        content.practices.filter { it.topicId !in nonLeaf && it.file.practiceKind == "FINAL" }.forEach {
-            error(describe(it.source), "a FINAL test belongs to a parent topic (this topic has no sub-topics)")
         }
     }
 
@@ -148,7 +154,48 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
         }
     }
 
+    /** A tag is a concept key shared by all subjects: the same spelling means the same tag (content guide). */
+    private fun checkTagSpelling(content: ContentSet) {
+        val parent = content.topics.associate { it.file.topicId to it.parentTopicId }
+        val rootSubject = content.topics.filter { it.parentTopicId == null }.associate { it.file.topicId to it.subjectId }
+        val subjectCode = content.subjects.associate { it.subjectId to it.code }
+        fun subjectOf(topicId: Long): Long? {
+            var current: Long? = topicId
+            var guard = 0
+            while (current != null && guard++ < 50) {
+                rootSubject[current]?.let { return it }
+                current = parent[current]
+            }
+            return null
+        }
+        val subjectsOfTag = mutableMapOf<String, MutableSet<String>>()
+        content.tasks.forEach { task ->
+            val subject = subjectOf(task.topicId)?.let { subjectCode[it] ?: it.toString() } ?: return@forEach
+            task.entry.tags.forEach { subjectsOfTag.getOrPut(it) { sortedSetOf() } += subject }
+        }
+        subjectsOfTag.filterValues { it.size > 1 }.toSortedMap().forEach { (tag, subjects) ->
+            warningList += "tags.json (tag '$tag'): used by tasks of more than one subject (${subjects.joinToString()}); a tag is a concept key and the same spelling means the same tag, so check that it means the same in each subject or give them different names"
+        }
+    }
+
+    private fun checkTrueFalse(where: String, t: TaskEntry) {
+        val answers = t.options.filter { it.role == "ANSWER" }
+        if (t.format != "TRUE_FALSE") {
+            if (t.options.any { it.isTrue != null }) error(where, "is_true is only allowed on the options of a TRUE_FALSE task (format ${t.format})")
+            return
+        }
+        // the number of options is reported by the TRUE_FALSE check below
+        val unmarked = answers.filter { it.isTrue == null }
+        if (unmarked.isNotEmpty()) {
+            error(where, "TRUE_FALSE option(s) ${unmarked.joinToString { "'${it.label}'" }} have no is_true; mark each of the two options with \"is_true\": true or false")
+        } else if (answers.size == 2) {
+            val trues = answers.count { it.isTrue == true }
+            if (trues != 1) error(where, "TRUE_FALSE needs exactly one option with is_true true and one with false, found $trues true")
+        }
+    }
+
     private fun checkChoiceTask(where: String, t: TaskEntry, gapCount: Int) {
+        checkTrueFalse(where, t)
         if (t.acceptedAnswers.isNotEmpty()) error(where, "a choice task cannot have accepted_answers")
         if (t.options.size > MAX_CHILD_ROWS) error(where, "at most $MAX_CHILD_ROWS options")
 
@@ -225,6 +272,7 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
             val where = describe(u.source)
             length(where, "title", u.title, 200)
             checkStepTitleStyle(where, u.learningUnitId, u.title)
+            checkStepGroupText(where, u.learningUnitId, u.group)
             if (u.pages.isEmpty()) error(where, "a SUMMARY unit needs text")
             if (u.pages.size > MAX_PAGES) error(where, "at most $MAX_PAGES pages")
             u.pages.forEachIndexed { index, page ->
@@ -247,6 +295,7 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
             val where = describe(p.source)
             length(where, "title", u.title, 200)
             checkStepTitleStyle(where, u.learningUnitId, u.title)
+            checkStepGroupText(where, u.learningUnitId, u.group)
             positive(where, "estimated_minutes", u.estimatedMinutes)
             positive(where, "round_size", u.roundSize)
             if (u.xpReward < 0) error(where, "xp_reward cannot be negative")
@@ -257,9 +306,10 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
             u.tasks.filter { it.taskId !in tasksById }.forEach { error(where, "task ${it.taskId} does not exist") }
             if (u.tasks.map { it.taskId }.toSet().size != u.tasks.size) error(where, "a task is listed twice")
             if (u.practiceKind == "FINAL") {
-                val below = descendants(content, p.topicId)
-                u.tasks.mapNotNull { tasksById[it.taskId] }.filter { it.topicId !in below }.forEach {
-                    error(where, "FINAL test: task ${it.entry.taskId} is not in a topic below this one")
+                // the closing test of a topic: its tasks lie in the topic's own subtree (a leaf counts itself)
+                val own = descendants(content, p.topicId) + p.topicId
+                u.tasks.mapNotNull { tasksById[it.taskId] }.filter { it.topicId !in own }.forEach {
+                    error(where, "unit ${u.learningUnitId}: FINAL test: task ${it.entry.taskId} is not in this topic or a topic below it")
                 }
             }
             // a round shows round_size tasks: every required (core) task, and random ones of the rest to fill it
@@ -268,11 +318,77 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
             if (u.roundSize < core) error(where, "round_size ${u.roundSize} is smaller than the $core required (core) tasks")
         }
 
+        checkStepStructure(content)
+
         // sort_order is unique within a topic (uq_learning_unit_order)
         val orders = content.summaries.map { Triple(it.topicId, it.sortOrder, it.source) } +
             content.practices.map { Triple(it.topicId, it.file.sortOrder, it.source) }
         orders.groupBy { it.first to it.second }.filterValues { it.size > 1 }.forEach { (key, same) ->
             error(describe(same.first().third), "sort_order ${key.second} is used by more than one unit in this topic")
+        }
+    }
+
+    /** One step of a topic as the structure rules see it. */
+    private class Step(val id: Long, val kind: String, val group: String?, val sortOrder: Int, val source: File)
+
+    /**
+     * The rules of groups and final tests, per topic, on the published steps in `sort_order`:
+     * - FINAL: at most one per topic, no group, and on a leaf the last step.
+     * - A leaf has a group on every step except its final test, or on none.
+     * - A group is one contiguous run of steps.
+     * - A block test (TOPIC) has the group of the step before it (the group it closes); the step after it has another
+     *   group or is the final test.
+     * Unpublished steps are not checked (they are still being written).
+     */
+    private fun checkStepStructure(content: ContentSet) {
+        val nonLeaf = content.topics.filter { it.hasChildFolders }.map { it.file.topicId }.toSet()
+        val published = content.summaries.filter { it.isPublished }.map { it.topicId to Step(it.learningUnitId, "SUMMARY", it.group, it.sortOrder, it.source) } +
+            content.practices.filter { it.file.isPublished }.map { it.topicId to Step(it.file.learningUnitId, it.file.practiceKind, it.file.group, it.file.sortOrder, it.source) }
+        published.groupBy({ it.first }, { it.second }).forEach { (topicId, unsorted) ->
+            val steps = unsorted.sortedBy { it.sortOrder }
+            val leaf = topicId !in nonLeaf
+
+            val finals = steps.filter { it.kind == "FINAL" }
+            if (finals.size > 1) {
+                error(describe(finals.last().source), "topic $topicId has ${finals.size} FINAL tests (units ${finals.joinToString { it.id.toString() }}); a topic has at most one closing test")
+            }
+            finals.forEach { f ->
+                if (f.group != null) error(describe(f.source), "unit ${f.id}: a FINAL test has no group (remove \"group\"); it closes the whole topic")
+                if (leaf && f !== steps.last()) {
+                    error(describe(f.source), "unit ${f.id}: the FINAL test of a leaf topic must have the highest sort_order of the published units of the topic (it comes last)")
+                }
+            }
+            if (!leaf) return@forEach
+
+            val body = steps.filter { it.kind != "FINAL" }
+            if (body.none { it.group != null }) return@forEach
+            body.filter { it.group == null }.forEach {
+                error(describe(it.source), "unit ${it.id}: this step has no group, but other steps of topic $topicId have one; give every step of the topic a group (the final test has none) or none")
+            }
+
+            // contiguous runs
+            val seen = mutableSetOf<String>()
+            var previous: String? = null
+            for (s in body) {
+                val g = s.group
+                if (g != null && g != previous && !seen.add(g)) {
+                    error(describe(s.source), "unit ${s.id}: group \"$g\" comes back after another group; the steps of a group must follow each other in sort_order (rename it or move the step)")
+                }
+                previous = g
+            }
+
+            // a block test closes the group before it, and a new group (or the final test) follows it
+            body.forEachIndexed { index, s ->
+                if (s.kind != "TOPIC") return@forEachIndexed
+                val before = body.getOrNull(index - 1)
+                if (before != null && s.group != null && before.group != null && s.group != before.group) {
+                    error(describe(s.source), "unit ${s.id}: a block test belongs to the group it closes: its group \"${s.group}\" must be the group of the step before it (unit ${before.id}, \"${before.group}\")")
+                }
+                val after = body.getOrNull(index + 1)
+                if (after != null && s.group != null && after.group == s.group) {
+                    error(describe(after.source), "unit ${after.id}: the step after the block test (unit ${s.id}) must start another group or be the FINAL test, but it has the same group \"${s.group}\"")
+                }
+            }
         }
     }
 
@@ -326,6 +442,13 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
         }
         if (!allowLists && LIST.containsMatchIn(text)) error(where, "$field contains a list, which the text format does not support here")
         if (allowLists && PLUS_LIST.containsMatchIn(text)) error(where, "$field has a list with '+': write list items with '- '")
+        if (allowLists) {
+            BIG_NUMBER_LIST.findAll(text).forEach {
+                error(where, "$field has a line starting with \"${it.groupValues[1]}\", which the app reads as a numbered list item; " +
+                    "do not start a line with a number and a dot (a year such as \"1848. március\": reword it, for example \"Az 1848. évi március\" or \"1848 márciusában\"; " +
+                    "a numbered list has the items 1. to 9. only: split a longer one)")
+            }
+        }
         val singleStars = text.replace("**", "").count { it == '*' }
         if (text.split("**").size % 2 == 0) error(where, "$field has an unclosed **")
         if (singleStars % 2 != 0) error(where, "$field has an unclosed *")
@@ -347,11 +470,11 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
         const val TOPIC_DESCRIPTION_WARN_LENGTH = 80
         private val ORDINAL_PREFIX = Regex("""^\s*\d+\s*\.\s*\S+""")
         /** A step title starting with its type (Hungarian or Slovak), alone or followed by ':', '-' or an en dash. */
-        private val STEP_TYPE_PREFIX = Regex(
+        internal val STEP_TYPE_PREFIX = Regex(
             """^(?:mini\s*teszt|mini\s*test|blokk-?\s*teszt|blokkový\s+test|blokový\s+test|záró\s+teszt|záverečný\s+test)(?=\s*(?:[:\-–]|$))""",
             RegexOption.IGNORE_CASE,
         )
-        private const val STEP_GROUP_SEPARATOR = " · "
+        internal const val STEP_GROUP_SEPARATOR = " · "
         /** Child rows get ids `task_id * 100 + position`, so a task has at most 99 of each. */
         const val MAX_CHILD_ROWS = 99
         const val MAX_PAGES = 50
@@ -378,5 +501,7 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
         )
         private val LIST = Regex("""(?m)^\s*([-+]|\d+\.)\s""")
         private val PLUS_LIST = Regex("""(?m)^\s*\+\s""")
+        /** A line of a lesson starting with a number of two or more digits and a dot: "1848. március" (read as a list item). */
+        private val BIG_NUMBER_LIST = Regex("""(?m)^\s*(\d{2,}\.)\s""")
     }
 }

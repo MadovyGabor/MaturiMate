@@ -65,13 +65,13 @@ class PracticePickerViewModelTest {
     }
 
     private fun ContentDatabase.lesson(id: Long, topic: Long) {
-        learningUnitQueries.insert(Learning_unit(id, topic, "SUMMARY", "Lecke $id", null, 3, 5, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(id, topic, "SUMMARY", "Lecke $id", null, 3, 5, 10, 1, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(id, 1, null))
         learningUnitQueries.insertBlock(Page_block(id, 1, 1, "PARAGRAPH", "Szöveg"))
     }
 
     private fun ContentDatabase.practice(id: Long, topic: Long, vararg tasks: Long) {
-        learningUnitQueries.insert(Learning_unit(id, topic, "PRACTICE", "Teszt $id", "MINI", 2, 3, 10, id, true, 0))
+        learningUnitQueries.insert(Learning_unit(id, topic, "PRACTICE", "Teszt $id", "MINI", 2, 3, 10, id, true, 0, null))
         tasks.forEachIndexed { index, task ->
             if (taskQueries.selectById(task).executeAsOneOrNull() == null) taskQueries.insert(Task(task, topic, 1, "Kérdés", null, 1, null, true, false, 0))
             learningUnitQueries.insertUnitTask(Unit_task(id, task, index + 1L, true))

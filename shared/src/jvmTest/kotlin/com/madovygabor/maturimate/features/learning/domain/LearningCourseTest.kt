@@ -53,13 +53,13 @@ class LearningCourseTest {
     }
 
     private fun ContentDatabase.lesson(id: Long, topic: Long, order: Long) {
-        learningUnitQueries.insert(Learning_unit(id, topic, "SUMMARY", "Lecke $id", null, 3, 5, 10, order, true, 0))
+        learningUnitQueries.insert(Learning_unit(id, topic, "SUMMARY", "Lecke $id", null, 3, 5, 10, order, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(id, 1, null))
         learningUnitQueries.insertBlock(Page_block(id, 1, 1, "PARAGRAPH", "Szöveg"))
     }
 
     private fun ContentDatabase.practice(id: Long, topic: Long, order: Long, kind: String) {
-        learningUnitQueries.insert(Learning_unit(id, topic, "PRACTICE", "Teszt $id", kind, 4, 3, 10, order, true, 0))
+        learningUnitQueries.insert(Learning_unit(id, topic, "PRACTICE", "Teszt $id", kind, 4, 3, 10, order, true, 0, null))
     }
 
     private val content = ContentRepositoryImpl({ database }, testDbDispatcher())
@@ -232,16 +232,47 @@ class LearningCourseTest {
     }
 
     @Test
-    fun multiBlockTopicMarksOnlyFinalTopicTestAsFinalTest() = runBlocking {
-        // single TOPIC test in topic 11 stays TOPIC_TEST
+    fun theKindOfALeafTestComesFromItsDataNotFromItsPosition() = runBlocking {
+        // a single block test stays a block test
         val single = course().topic(11).data() as TopicLevel.Path
         assertEquals(StepKind.TOPIC_TEST, single.steps.last().kind)
 
-        // adding a second TOPIC test after it promotes the last one to FINAL_TEST
-        database.learningUnitQueries.insert(Learning_unit(54, 11, "SUMMARY", "Második", null, 3, 5, 10, 4, true, 0))
-        database.learningUnitQueries.insert(Learning_unit(55, 11, "PRACTICE", "Záró teszt", "TOPIC", 5, 10, 10, 5, true, 0))
-        val multi = course().topic(11).data() as TopicLevel.Path
-        assertEquals(StepKind.TOPIC_TEST, multi.steps[2].kind)
-        assertEquals(StepKind.FINAL_TEST, multi.steps.last().kind)
+        // a second block test as the last step of the leaf is still a block test: nothing is guessed from the position
+        database.lesson(54, 11, 4)
+        database.practice(55, 11, 5, "TOPIC")
+        val two = course().topic(11).data() as TopicLevel.Path
+        assertEquals(listOf(StepKind.LESSON, StepKind.MINI_TEST, StepKind.TOPIC_TEST, StepKind.LESSON, StepKind.TOPIC_TEST), two.steps.map { it.kind })
+
+        // the closing test of a leaf is a unit of the kind FINAL
+        database.practice(56, 11, 6, "FINAL")
+        val withFinal = course().topic(11).data() as TopicLevel.Path
+        assertEquals(StepKind.FINAL_TEST, withFinal.steps.last().kind)
+        assertEquals(StepKind.TOPIC_TEST, withFinal.steps[withFinal.steps.lastIndex - 1].kind)
+    }
+
+    @Test
+    fun theContinueTargetAndThePathAgreeOnTheKindOfEveryStep() = runBlocking {
+        database.lesson(54, 11, 4)
+        database.practice(55, 11, 5, "TOPIC")
+        database.practice(56, 11, 6, "FINAL")
+        val ids = listOf(50L, 51, 52, 54, 55, 56, 60, 70)
+        val pathKinds = listOf(11L, 12L).flatMap { topic -> (course().topic(topic).data() as TopicLevel.Path).steps }
+            .associate { it.unit.id to it.kind } + (70L to StepKind.FINAL_TEST)
+        for (id in ids) {
+            // everything but this step is done, so the step is the next one
+            val target = course(*(ids - id).toLongArray()).nextStep().data()!!
+            assertEquals(id, target.unit.id)
+            assertEquals(pathKinds.getValue(id), target.kind, "kind of unit $id")
+        }
+    }
+
+    @Test
+    fun theGroupOfAStepIsReadFromTheContent() = runBlocking {
+        database.learningUnitQueries.insert(Learning_unit(57, 11, "SUMMARY", "Csoportos", null, 3, 5, 10, 7, true, 0, "Ókori kultúrák"))
+        database.learningUnitQueries.insert(Learning_unit(58, 11, "PRACTICE", "Csoportos teszt", "TOPIC", 3, 5, 10, 8, true, 0, "Ókori kultúrák"))
+        val steps = (course().topic(11).data() as TopicLevel.Path).steps.associate { it.unit.id to it.unit.group }
+        assertEquals("Ókori kultúrák", steps[57L])
+        assertEquals("Ókori kultúrák", steps[58L])
+        assertNull(steps[50L])
     }
 }

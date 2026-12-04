@@ -58,11 +58,14 @@ class PostgresWriterTest {
     fun importWritesAllRows() {
         val report = import()
 
-        assertEquals(5, report.inserted["task"])
-        assertEquals(3, report.inserted["learning_unit"])
+        assertEquals(7, report.inserted["task"])
+        assertEquals(9, report.inserted["learning_unit"])
         assertEquals(2, count("SELECT count(*) FROM unit_page WHERE learning_unit_id = 100"))
         assertEquals(4, count("SELECT count(*) FROM page_block WHERE learning_unit_id = 100"))
-        assertEquals(1, count("SELECT count(*) FROM learning_unit WHERE practice_kind = 'FINAL'"))
+        assertEquals(2, count("SELECT count(*) FROM learning_unit WHERE practice_kind = 'FINAL'"))
+        assertEquals(7, count("SELECT count(*) FROM learning_unit WHERE group_title IS NOT NULL"))
+        assertEquals(4, count("SELECT count(*) FROM task_option WHERE is_true IS NOT NULL"))
+        assertEquals(1, count("SELECT count(*) FROM task_option WHERE task_id = 1002 AND option_label = 'I' AND is_true"))
         assertEquals(1, count("SELECT count(*) FROM task_option WHERE why IS NOT NULL"))
         assertEquals(5, count("SELECT count(*) FROM unit_task WHERE learning_unit_id = 101"))
         assertEquals(3, count("SELECT count(*) FROM unit_task WHERE learning_unit_id = 101 AND is_core"))
@@ -79,7 +82,7 @@ class PostgresWriterTest {
 
         assertTrue(report.inserted.isEmpty(), "inserted: ${report.inserted}")
         assertTrue(report.updated.isEmpty(), "updated: ${report.updated}")
-        assertEquals(5, count("SELECT count(*) FROM task"))
+        assertEquals(7, count("SELECT count(*) FROM task"))
     }
 
     @Test

@@ -69,19 +69,19 @@ class PracticeRoundViewModelTest {
         topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true, null))
         topicQueries.insert(Topic(12, null, 10, "Alakzatok", null, 2, true, null))
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
-        learningUnitQueries.insert(Learning_unit(50, 11, "SUMMARY", "Lecke", null, 3, 5, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(50, 11, "SUMMARY", "Lecke", null, 3, 5, 10, 1, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(50, 1, null))
         learningUnitQueries.insertBlock(Page_block(50, 1, 1, "PARAGRAPH", "Szöveg"))
-        learningUnitQueries.insert(Learning_unit(51, 11, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 2, true, 0))
-        learningUnitQueries.insert(Learning_unit(61, 12, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(51, 11, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 2, true, 0, null))
+        learningUnitQueries.insert(Learning_unit(61, 12, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 1, true, 0, null))
         (200L..205L).forEachIndexed { index, id -> task(id, 11); learningUnitQueries.insertUnitTask(Unit_task(51, id, index + 1L, index < 2)) }
         (210L..211L).forEachIndexed { index, id -> task(id, 12); learningUnitQueries.insertUnitTask(Unit_task(61, id, index + 1L, true)) }
     }
 
     private fun ContentDatabase.task(id: Long, topic: Long) {
         taskQueries.insert(Task(id, topic, 1, "Kérdés $id", null, 1, null, true, false, 0))
-        taskQueries.insertOption(Task_option(id * 10 + 1, id, "ANSWER", "A", "jó", null))
-        taskQueries.insertOption(Task_option(id * 10 + 2, id, "ANSWER", "B", "rossz", null))
+        taskQueries.insertOption(Task_option(id * 10 + 1, id, "ANSWER", "A", "jó", null, null))
+        taskQueries.insertOption(Task_option(id * 10 + 2, id, "ANSWER", "B", "rossz", null, null))
         taskQueries.insertKey(Task_key(id, 1, null, id * 10 + 1))
     }
 

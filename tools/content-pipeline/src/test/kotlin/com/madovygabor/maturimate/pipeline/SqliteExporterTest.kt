@@ -43,7 +43,7 @@ class SqliteExporterTest {
         val db = open()
 
         assertEquals("HU_MJL", db.subjectQueries.selectAll().executeAsOne().code)
-        assertEquals(listOf(10L, 11L), db.topicQueries.selectSubtreeIds(10).executeAsList())
+        assertEquals(listOf(10L, 11L, 30L), db.topicQueries.selectSubtreeIds(10).executeAsList())
         assertEquals(2, db.learningUnitQueries.selectPublishedByTopic(11).executeAsList().size)
         assertEquals(5, db.learningUnitQueries.selectUnitTasks(101).executeAsList().size)
         assertEquals("GAP_FILL", db.taskQueries.selectById(1005).executeAsOne().format_code)
@@ -65,6 +65,23 @@ class SqliteExporterTest {
         assertEquals("TOPIC", q.selectById(101).executeAsOne().practice_kind)
         assertEquals("FINAL", q.selectById(102).executeAsOne().practice_kind)
         assertEquals(null, q.selectById(100).executeAsOne().practice_kind)
+    }
+
+    @Test
+    fun groupsAndTrueFalseMeaningAreExported() {
+        export()
+        val q = open().learningUnitQueries
+        assertEquals("Szóképek", q.selectById(100).executeAsOne().group_title)
+        assertEquals("Ismétlő alakzatok", q.selectById(302).executeAsOne().group_title)
+        assertEquals("Fokozó alakzatok", q.selectById(303).executeAsOne().group_title)
+        assertEquals(null, q.selectById(305).executeAsOne().group_title)
+        assertEquals("FINAL", q.selectById(305).executeAsOne().practice_kind)
+        assertEquals(null, q.selectById(102).executeAsOne().group_title)
+
+        val tasks = open().taskQueries
+        assertEquals(mapOf("I" to true, "H" to false), tasks.selectOptions(1002).executeAsList().associate { it.option_label to it.is_true })
+        assertEquals(mapOf("P" to true, "N" to false), tasks.selectOptions(3002).executeAsList().associate { it.option_label to it.is_true })
+        assertEquals(listOf<Boolean?>(null, null, null), tasks.selectOptions(1001).executeAsList().map { it.is_true })
     }
 
     @Test

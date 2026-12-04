@@ -35,10 +35,10 @@ class RecentActivitiesTest {
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
         topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
-        learningUnitQueries.insert(Learning_unit(50, 10, "SUMMARY", "Szóképek", null, 3, 5, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(50, 10, "SUMMARY", "Szóképek", null, 3, 5, 10, 1, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(50, 1, null))
         learningUnitQueries.insertBlock(Page_block(50, 1, 1, "PARAGRAPH", "Szöveg."))
-        learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 2, true, 0))
+        learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 2, true, 0, null))
         // tasks for practice rounds: 100 under "Szóképek" (Magyar), 200 under "Algebra" (Matematika)
         subjectQueries.insert(Subject(4, "MAT", "Matematika", "Matematika", "BOTH", null))
         topicQueries.insert(Topic(11, null, 10, "Szóképek", null, 1, true, null))
@@ -127,7 +127,7 @@ class RecentActivitiesTest {
 
     @Test
     fun aUnitHiddenLaterIsLeftOutOfTheHistory() = runBlocking {
-        contentDatabase.learningUnitQueries.insert(Learning_unit(53, 10, "SUMMARY", "Rejtett", null, 3, 5, 10, 3, false, 0))
+        contentDatabase.learningUnitQueries.insert(Learning_unit(53, 10, "SUMMARY", "Rejtett", null, 3, 5, 10, 3, false, 0, null))
         progress.saveUnitProgress(UnitProgress(50, UnitProgressStatus.COMPLETED, at(1_000), at(2_000)))
         progress.saveUnitProgress(UnitProgress(53, UnitProgressStatus.COMPLETED, at(3_000), at(4_000)))
 

@@ -10,6 +10,7 @@ import com.madovygabor.maturimate.features.learning.domain.model.PracticeKind
 import com.madovygabor.maturimate.features.learning.domain.model.StepCount
 import com.madovygabor.maturimate.features.learning.domain.model.StepKind
 import com.madovygabor.maturimate.features.learning.domain.model.StepState
+import com.madovygabor.maturimate.features.learning.domain.model.stepKind
 import com.madovygabor.maturimate.features.learning.domain.model.Subject
 import com.madovygabor.maturimate.features.learning.domain.model.SubjectBreakdown
 import com.madovygabor.maturimate.features.learning.domain.model.SubjectProgress
@@ -117,7 +118,7 @@ class LearningCourse(
         val children = course.childrenOf(topic.id)
         val units = course.unitsOf(topic.id)
         if (children.isEmpty()) {
-            units.forEach { into += ContinueTarget(subjectId, chain, topic.title, it, kindOf(it)) }
+            units.forEach { into += ContinueTarget(subjectId, chain, topic.title, it, it.stepKind()) }
             return
         }
         children.forEach { collectSteps(course, subjectId, it, chain + it.id, into) }
@@ -155,30 +156,14 @@ class LearningCourse(
         if (done.isNotEmpty() && isGuest()) StepState.SIGN_UP else StepState.CURRENT
 
     private fun steps(units: List<LearningUnit>, done: Set<Long>, current: StepState): List<PathStep> {
-        val sorted = units.sortedBy { it.sortOrder }
-        val topicTestCount = sorted.count { it is LearningUnit.Practice && it.kind == PracticeKind.TOPIC }
         var currentTaken = false
-        return sorted.mapIndexed { index, unit ->
+        return units.sortedBy { it.sortOrder }.map { unit ->
             val state = when {
                 unit.id in done -> StepState.DONE
                 !currentTaken -> current.also { currentTaken = true }
                 else -> StepState.TODO
             }
-            val isTopicEndFinal = index == sorted.lastIndex &&
-                topicTestCount >= 2 &&
-                unit is LearningUnit.Practice &&
-                unit.kind == PracticeKind.TOPIC
-            val kind = if (isTopicEndFinal) StepKind.FINAL_TEST else kindOf(unit)
-            PathStep(unit, kind, state)
-        }
-    }
-
-    private fun kindOf(unit: LearningUnit): StepKind = when (unit) {
-        is LearningUnit.Summary -> StepKind.LESSON
-        is LearningUnit.Practice -> when (unit.kind) {
-            PracticeKind.MINI -> StepKind.MINI_TEST
-            PracticeKind.TOPIC -> StepKind.TOPIC_TEST
-            PracticeKind.FINAL -> StepKind.FINAL_TEST
+            PathStep(unit, unit.stepKind(), state)
         }
     }
 

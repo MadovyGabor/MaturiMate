@@ -56,12 +56,12 @@ class ProfileOverviewTest {
         topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
         topicQueries.insert(Topic(20, 1, null, "Irodalom", null, 2, true, null))
         lesson(50, 10, "Szóképek", 1)
-        learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 2, true, 0))
+        learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 2, true, 0, null))
         lesson(60, 20, "Az ember tragédiája", 1)
     }
 
     private fun ContentDatabase.lesson(id: Long, topic: Long, title: String, order: Long) {
-        learningUnitQueries.insert(Learning_unit(id, topic, "SUMMARY", title, null, 3, 5, 10, order, true, 0))
+        learningUnitQueries.insert(Learning_unit(id, topic, "SUMMARY", title, null, 3, 5, 10, order, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(id, 1, null))
         learningUnitQueries.insertBlock(Page_block(id, 1, 1, "PARAGRAPH", "Szöveg."))
     }

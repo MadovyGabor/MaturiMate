@@ -1,0 +1,31 @@
+[
+  {
+    "task_id": 3001,
+    "format": "MC_SINGLE",
+    "question_text": "Melyik alakzat ismétli ugyanazt a szót a mondatok elején?",
+    "options": [
+      { "label": "A", "text": "anafora" },
+      { "label": "B", "text": "fokozás" }
+    ],
+    "key": [
+      { "option": "A" }
+    ],
+    "tags": [
+      "metafora"
+    ],
+    "source_type": "OWN"
+  },
+  {
+    "task_id": 3002,
+    "format": "TRUE_FALSE",
+    "question_text": "A fokozásban az elemek erőssége nő vagy csökken.",
+    "options": [
+      { "label": "P", "text": "pravda", "is_true": true },
+      { "label": "N", "text": "nepravda", "is_true": false }
+    ],
+    "key": [
+      { "option": "P" }
+    ],
+    "source_type": "OWN"
+  }
+]

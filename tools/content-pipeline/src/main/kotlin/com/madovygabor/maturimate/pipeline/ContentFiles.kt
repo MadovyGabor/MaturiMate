@@ -67,6 +67,8 @@ data class Provenance(
 data class PracticeUnitFile(
     @SerialName("learning_unit_id") val learningUnitId: Long,
     val title: String,
+    /** The sub-topic or block the step belongs to (one language); null for a step without a group and for a FINAL test. */
+    val group: String? = null,
     @SerialName("practice_kind") val practiceKind: String,
     @SerialName("estimated_minutes") val estimatedMinutes: Int,
     @SerialName("round_size") val roundSize: Int = 5,
@@ -118,6 +120,8 @@ data class OptionEntry(
     val role: String = "ANSWER",
     /** Why this option is wrong; shown only to a student who picked it. */
     val why: String? = null,
+    /** TRUE_FALSE only: whether this option is the true statement. Null for every other format. */
+    @SerialName("is_true") val isTrue: Boolean? = null,
 )
 
 /** Options are referenced by their label, prompts (MATCHING only) by the label of a `PROMPT` option. */

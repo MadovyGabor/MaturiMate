@@ -24,10 +24,11 @@ class ContentValidatorTest {
     @Test
     fun validFixtureHasNoErrors() {
         assertEquals(emptyList(), errorsOf(valid))
-        assertEquals(2, valid.topics.size)
-        assertEquals(1, valid.summaries.size)
-        assertEquals(2, valid.practices.size)
-        assertEquals(5, valid.tasks.size)
+        assertEquals(3, valid.topics.size)
+        assertEquals(3, valid.summaries.size)
+        assertEquals(6, valid.practices.size)
+        assertEquals(7, valid.tasks.size)
+        assertEquals(emptyList(), ContentValidator().also { it.validate(valid) }.warnings)
     }
 
     @Test
@@ -50,7 +51,7 @@ class ContentValidatorTest {
     )
 
     @Test
-    fun stepTitleWithTypeOrGroupPrefixIsOnlyAWarning() {
+    fun stepTitleWithATypeWordIsOnlyAWarning() {
         val validator = ContentValidator()
         listOf(
             "Mini teszt: a kommunikáció folyamata", "mini test: komunikácia", "Blokk-teszt", "Blokk teszt - Irodalom",
@@ -59,8 +60,13 @@ class ContentValidatorTest {
             assertEquals(emptyList(), validator.validate(titled(title)), title)
             assertTrue(validator.warnings.any { "starts with the step type" in it && "unit 100" in it }, "no type warning for $title")
         }
-        assertEquals(emptyList(), validator.validate(titled("Ókori kultúrák · Mini teszt: az ókor kultúrái")))
-        assertTrue(validator.warnings.any { "contains \" · \"" in it })
+    }
+
+    @Test
+    fun stepTitleWithTheGroupSeparatorIsAnError() {
+        assertError(titled("Ókori kultúrák · Az ókor kultúrái"), "contains \" · \"")
+        assertError(titled("Ókori kultúrák · Az ókor kultúrái"), "unit 100")
+        assertError(titled("Ókori kultúrák · Az ókor kultúrái"), "write it as `group`")
     }
 
     @Test
@@ -72,7 +78,7 @@ class ContentValidatorTest {
 
     @Test
     fun summaryFrontMatterAndTextAreRead() {
-        val summary = valid.summaries.single()
+        val summary = valid.summaries.first { it.learningUnitId == 100L }
         assertEquals(100, summary.learningUnitId)
         assertEquals("OWN", summary.provenance.sourceType)
         assertEquals(listOf("Mi a szókép?", "Tipp"), summary.pages.map { it.title })
@@ -82,9 +88,27 @@ class ContentValidatorTest {
 
     @Test
     fun practiceKindsAndWhyAreRead() {
-        assertEquals(mapOf(101L to "TOPIC", 102L to "FINAL"), valid.practices.associate { it.file.learningUnitId to it.file.practiceKind })
+        assertEquals(
+            mapOf(101L to "TOPIC", 102L to "FINAL", 301L to "MINI", 302L to "TOPIC", 304L to "TOPIC", 305L to "FINAL"),
+            valid.practices.associate { it.file.learningUnitId to it.file.practiceKind },
+        )
         val why = valid.tasks.first { it.entry.taskId == 1001L }.entry.options.first().why
         assertTrue(why!!.startsWith("A hasonlat"))
+    }
+
+    @Test
+    fun groupsAndTrueFalseMarksAreRead() {
+        assertEquals(
+            mapOf(100L to "Szóképek", 300L to "Ismétlő alakzatok", 303L to "Fokozó alakzatok"),
+            valid.summaries.associate { it.learningUnitId to it.group },
+        )
+        assertEquals(
+            mapOf(101L to "Szóképek", 102L to null, 301L to "Ismétlő alakzatok", 302L to "Ismétlő alakzatok", 304L to "Fokozó alakzatok", 305L to null),
+            valid.practices.associate { it.file.learningUnitId to it.file.group },
+        )
+        val tf = valid.tasks.first { it.entry.taskId == 1002L }.entry
+        assertEquals(listOf(true, false), tf.options.map { it.isTrue })
+        assertEquals(listOf<Boolean?>(null, null, null), valid.tasks.first { it.entry.taskId == 1001L }.entry.options.map { it.isTrue })
     }
 
     @Test
@@ -116,8 +140,35 @@ class ContentValidatorTest {
 
     @Test
     fun trueFalseNeedsTwoOptions() = assertError(
-        withTask(1002) { it.copy(options = it.options + OptionEntry("X", "talán")) },
+        withTask(1002) { it.copy(options = it.options + OptionEntry("X", "talán", isTrue = false)) },
         "TRUE_FALSE has exactly two options",
+    )
+
+    @Test
+    fun trueFalseOptionsNeedIsTrue() {
+        assertError(withTask(1002) { it.copy(options = it.options.map { o -> o.copy(isTrue = null) }) }, "have no is_true")
+        assertError(withTask(1002) { it.copy(options = it.options.map { o -> o.copy(isTrue = if (o.label == "I") true else null) }) }, "option(s) 'H' have no is_true")
+    }
+
+    @Test
+    fun trueFalseNeedsExactlyOneTrueAndOneFalse() {
+        assertError(withTask(1002) { it.copy(options = it.options.map { o -> o.copy(isTrue = true) }) }, "exactly one option with is_true true")
+        assertError(withTask(1002) { it.copy(options = it.options.map { o -> o.copy(isTrue = false) }) }, "exactly one option with is_true true")
+    }
+
+    @Test
+    fun trueFalseLabelsAreFreeAndIsTrueDecidesTheMeaning() {
+        // the second option can be the true one, with any labels
+        assertEquals(
+            emptyList(),
+            errorsOf(withTask(1002) { it.copy(options = listOf(OptionEntry("P", "nem", isTrue = false), OptionEntry("N", "igen", isTrue = true)), key = listOf(KeyEntry(option = "N"))) }),
+        )
+    }
+
+    @Test
+    fun isTrueOnAnotherFormatIsAnError() = assertError(
+        withTask(1001) { it.copy(options = it.options.map { o -> o.copy(isTrue = o.label == "B") }) },
+        "is_true is only allowed on the options of a TRUE_FALSE task",
     )
 
     @Test
@@ -254,7 +305,10 @@ class ContentValidatorTest {
     fun practiceKindMustBeKnown() = assertError(withPractice("QUIZ"), "practice_kind 'QUIZ' must be one of")
 
     @Test
-    fun finalTestBelongsToAParentTopic() = assertError(withPractice("FINAL"), "a FINAL test belongs to a parent topic")
+    fun aFinalTestMaySitOnALeafWhenItIsLastAndHasNoGroup() {
+        // the block test 101 is the last step of leaf 11: as a FINAL test without a group it is valid
+        assertEquals(emptyList(), errorsOf(withPractice("FINAL") { it.copy(group = null) }))
+    }
 
     @Test
     fun miniTestCannotSitOnAParentTopic() = assertError(
@@ -270,8 +324,112 @@ class ContentValidatorTest {
             topics = valid.topics + LoadedTopic(TopicFile(12, "Másik", null, 2, true), null, null, File("x"), false),
             tasks = valid.tasks.map { if (it.entry.taskId == 1003L) it.copy(topicId = 12) else it },
         ),
-        "FINAL test: task 1003 is not in a topic below this one",
+        "FINAL test: task 1003 is not in this topic or a topic below it",
     )
+
+    @Test
+    fun leafFinalTestUsesTasksOfItsOwnLeafOnly() = assertError(
+        withPractice305 { it.copy(tasks = it.tasks + UnitTaskEntry(1001)) },
+        "task 1001 is not in this topic or a topic below it",
+    )
+
+    // ---- steps: groups and final tests (leaf 30: 300 lesson, 301 mini, 302 block test, 303 lesson, 304 block test, 305 final) ----
+
+    private fun withPractice305(change: (PracticeUnitFile) -> PracticeUnitFile) = withUnit(305, practice = change)
+
+    private fun withUnit(
+        id: Long,
+        summary: (SummaryUnit) -> SummaryUnit = { it },
+        practice: (PracticeUnitFile) -> PracticeUnitFile = { it },
+    ) = valid.copy(
+        summaries = valid.summaries.map { if (it.learningUnitId == id) summary(it) else it },
+        practices = valid.practices.map { if (it.file.learningUnitId == id) it.copy(file = practice(it.file)) else it },
+    )
+
+    @Test
+    fun aGroupStepsMustFollowEachOther() = assertError(
+        withUnit(301, practice = { it.copy(group = "Fokozó alakzatok") }),
+        "group \"Fokozó alakzatok\" comes back after another group",
+    )
+
+    @Test
+    fun aLeafHasGroupsOnEveryStepOrOnNone() {
+        assertError(withUnit(301, practice = { it.copy(group = null) }), "unit 301: this step has no group, but other steps of topic 30 have one")
+        // none at all is valid
+        val none = valid.copy(
+            summaries = valid.summaries.map { it.copy(group = null) },
+            practices = valid.practices.map { it.copy(file = it.file.copy(group = null)) },
+        )
+        assertEquals(emptyList(), errorsOf(none))
+    }
+
+    @Test
+    fun aBlockTestHasTheGroupOfTheStepBeforeIt() = assertError(
+        withUnit(302, practice = { it.copy(group = "Fokozó alakzatok") }),
+        "a block test belongs to the group it closes",
+    )
+
+    @Test
+    fun theStepAfterABlockTestStartsAnotherGroup() = assertError(
+        withUnit(303, summary = { it.copy(group = "Ismétlő alakzatok") }),
+        "unit 303: the step after the block test (unit 302) must start another group or be the FINAL test",
+    )
+
+    @Test
+    fun aFinalTestHasNoGroup() {
+        assertError(withPractice305 { it.copy(group = "Alakzatok") }, "unit 305: a FINAL test has no group")
+        assertError(withPractice("FINAL") { it }, "unit 101: a FINAL test has no group")
+    }
+
+    @Test
+    fun theFinalTestOfALeafIsTheLastStep() = assertError(
+        withPractice305 { it.copy(sortOrder = 0) },
+        "unit 305: the FINAL test of a leaf topic must have the highest sort_order",
+    )
+
+    @Test
+    fun aTopicHasAtMostOneFinalTest() = assertError(
+        withUnit(302, practice = { it.copy(practiceKind = "FINAL", group = null) }),
+        "topic 30 has 2 FINAL tests",
+    )
+
+    @Test
+    fun unpublishedStepsAreNotChecked() {
+        // a half-written step with a wrong group does not stop the export
+        assertEquals(emptyList(), errorsOf(withUnit(301, practice = { it.copy(group = "Máshol", isPublished = false) })))
+    }
+
+    @Test
+    fun anEmptyGroupOrOneWithTheSeparatorIsAnError() {
+        assertError(withUnit(301, practice = { it.copy(group = " ") }), "group is empty")
+        assertError(withUnit(301, practice = { it.copy(group = "A · B") }), "a group is one plain name")
+    }
+
+    @Test
+    fun aTagUsedBySeveralSubjectsIsAWarning() {
+        val other = valid.copy(
+            subjects = valid.subjects + SubjectFile(2, "SK_SJL", "Szlovák", "Slovenčina", "SK"),
+            topics = valid.topics + LoadedTopic(TopicFile(20, "Téma", null, 1, true), 2L, null, File("x"), false),
+            tasks = valid.tasks + valid.tasks.first { it.entry.taskId == 1001L }.let { it.copy(topicId = 20, entry = it.entry.copy(taskId = 9001)) },
+        )
+        val validator = ContentValidator()
+        validator.validate(other)
+        assertTrue(validator.warnings.any { "tag 'metafora'" in it && "HU_MJL, SK_SJL" in it && "more than one subject" in it }, validator.warnings.toString())
+        // a tag of one subject only does not warn
+        validator.validate(valid)
+        assertEquals(emptyList(), validator.warnings)
+    }
+
+    @Test
+    fun aLessonLineThatStartsWithAYearIsAnError() {
+        fun lesson(text: String) = valid.copy(summaries = valid.summaries.map {
+            it.copy(pages = listOf(LessonPageData(null, listOf(LessonBlockData("PARAGRAPH", text)))))
+        })
+        assertError(lesson("1848. március 15-én kitört a forradalom."), "line starting with \"1848.\"")
+        assertError(lesson("- egy\n10. tíz"), "line starting with \"10.\"")
+        assertEquals(emptyList(), errorsOf(lesson("A forradalom 1848. március 15-én tört ki.")))
+        assertEquals(emptyList(), errorsOf(lesson("1. egy\n2. kettő\n9. kilenc")))
+    }
 
     @Test
     fun lessonProblemsAreReported() {

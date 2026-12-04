@@ -44,10 +44,10 @@ class HomeOverviewTest {
     ).apply {
         subjectQueries.insert(Subject(1, "HU_MJL", "Magyar", "Maďarčina", "HU", null))
         topicQueries.insert(Topic(10, 1, null, "Nyelvtan", null, 1, true, null))
-        learningUnitQueries.insert(Learning_unit(50, 10, "SUMMARY", "Szóképek", null, 3, 5, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(50, 10, "SUMMARY", "Szóképek", null, 3, 5, 10, 1, true, 0, null))
         learningUnitQueries.insertPage(Unit_page(50, 1, null))
         learningUnitQueries.insertBlock(Page_block(50, 1, 1, "PARAGRAPH", "Szöveg."))
-        learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 2, true, 0))
+        learningUnitQueries.insert(Learning_unit(51, 10, "PRACTICE", "Mini teszt", "MINI", 2, 3, 10, 2, true, 0, null))
     }
     private val userDatabase = UserDatabase(
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, foreignKeysOn()).also { UserDatabase.Schema.create(it) }

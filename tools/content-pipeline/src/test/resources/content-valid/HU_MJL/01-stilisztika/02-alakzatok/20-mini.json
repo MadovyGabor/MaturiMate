@@ -1,0 +1,15 @@
+{
+  "learning_unit_id": 301,
+  "title": "Ismétlés gyakorlása",
+  "group": "Ismétlő alakzatok",
+  "practice_kind": "MINI",
+  "estimated_minutes": 3,
+  "round_size": 2,
+  "sort_order": 2,
+  "is_published": true,
+  "source_type": "OWN",
+  "tasks": [
+    { "task_id": 3001 },
+    { "task_id": 3002 }
+  ]
+}

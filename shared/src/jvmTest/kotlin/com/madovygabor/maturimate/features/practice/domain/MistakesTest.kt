@@ -54,11 +54,11 @@ class MistakesTest {
     }
 
     private fun ContentDatabase.practice(unit: Long, topic: Long, vararg tasks: Long) {
-        learningUnitQueries.insert(Learning_unit(unit, topic, "PRACTICE", "Teszt $unit", "MINI", 2, 3, 10, 1, true, 0))
+        learningUnitQueries.insert(Learning_unit(unit, topic, "PRACTICE", "Teszt $unit", "MINI", 2, 3, 10, 1, true, 0, null))
         tasks.forEachIndexed { index, id ->
             taskQueries.insert(Task(id, topic, 1, "Kérdés $id", null, 1, null, id != 103L, false, 0))
-            taskQueries.insertOption(Task_option(id * 10 + 1, id, "ANSWER", "A", "jó", null))
-            taskQueries.insertOption(Task_option(id * 10 + 2, id, "ANSWER", "B", "rossz", null))
+            taskQueries.insertOption(Task_option(id * 10 + 1, id, "ANSWER", "A", "jó", null, null))
+            taskQueries.insertOption(Task_option(id * 10 + 2, id, "ANSWER", "B", "rossz", null, null))
             taskQueries.insertKey(Task_key(id, 1, null, id * 10 + 1))
             learningUnitQueries.insertUnitTask(Unit_task(unit, id, index + 1L, true))
         }

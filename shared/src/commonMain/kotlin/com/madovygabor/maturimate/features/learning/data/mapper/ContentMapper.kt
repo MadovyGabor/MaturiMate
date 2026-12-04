@@ -74,6 +74,7 @@ fun Learning_unit.toDomain(pages: List<LessonPage> = emptyList()): LearningUnit 
         estimatedMinutes = estimated_minutes.toInt(),
         xpReward = xp_reward.toInt(),
         sortOrder = sort_order.toInt(),
+        group = group_title,
     )
     "PRACTICE" -> LearningUnit.Practice(
         id = learning_unit_id,
@@ -84,6 +85,7 @@ fun Learning_unit.toDomain(pages: List<LessonPage> = emptyList()): LearningUnit 
         roundSize = round_size.toInt(),
         xpReward = xp_reward.toInt(),
         sortOrder = sort_order.toInt(),
+        group = group_title,
     )
     else -> error("unknown unit_type $unit_type")
 }
@@ -165,7 +167,7 @@ private fun buildTask(
         answerWordLimit = answerWordLimit?.toInt(),
         isActive = isActive,
         isStrict = isStrict,
-        options = options.map { TaskOption(it.option_label, it.option_text, OptionRole.valueOf(it.option_role), it.why) },
+        options = options.map { TaskOption(it.option_label, it.option_text, OptionRole.valueOf(it.option_role), it.why, it.is_true) },
         key = keys.map { KeySlot(it.answer_slot.toInt(), labels.getValue(it.option_id), it.prompt_option_id?.let(labels::getValue)) },
         acceptedAnswers = acceptedAnswers.map { AcceptedAnswer(it.answer_slot.toInt(), it.answer_text, it.case_sensitive) },
         attachments = attachments.map { Attachment(it.file_url, MediaType.valueOf(it.media_type), it.alt_text) },

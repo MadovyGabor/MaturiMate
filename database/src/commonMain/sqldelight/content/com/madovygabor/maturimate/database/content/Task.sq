@@ -26,6 +26,8 @@ CREATE TABLE task_option (
     option_label  TEXT    NOT NULL,
     option_text   TEXT    NOT NULL,
     why           TEXT,
+    -- TRUE_FALSE only: whether this option is the true statement (the label is free); null for every other format
+    is_true       INTEGER AS kotlin.Boolean CHECK (is_true IN (0, 1)),
     CONSTRAINT pk_task_option PRIMARY KEY (option_id),
     CONSTRAINT fk_task_option_task FOREIGN KEY (task_id)
         REFERENCES task (task_id) ON DELETE CASCADE,

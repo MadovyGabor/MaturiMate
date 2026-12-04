@@ -72,12 +72,12 @@ class PostgresWriter(private val connection: Connection) {
         }
         content.summaries.forEach {
             t.learningUnit.add(it.learningUnitId, it.topicId, "SUMMARY", it.title, null,
-                it.estimatedMinutes, 5, it.xpReward, it.sortOrder, it.isPublished)
+                it.estimatedMinutes, 5, it.xpReward, it.sortOrder, it.isPublished, it.group)
         }
         content.practices.forEach { p ->
             val u = p.file
             t.learningUnit.add(u.learningUnitId, p.topicId, "PRACTICE", u.title, u.practiceKind,
-                u.estimatedMinutes, u.roundSize, u.xpReward, u.sortOrder, u.isPublished)
+                u.estimatedMinutes, u.roundSize, u.xpReward, u.sortOrder, u.isPublished, u.group)
         }
 
         content.summaries.forEach { unit ->
@@ -141,7 +141,7 @@ class PostgresWriter(private val connection: Connection) {
         e.options.forEachIndexed { index, o ->
             val id = childId(e.taskId, index)
             optionIds[o.role to o.label] = id
-            t.taskOption.add(id, e.taskId, o.role, o.label, o.text, o.why)
+            t.taskOption.add(id, e.taskId, o.role, o.label, o.text, o.why, o.isTrue)
         }
         e.key.forEach { k ->
             t.taskKey.add(e.taskId, k.slot,
@@ -317,10 +317,10 @@ class PostgresWriter(private val connection: Connection) {
         val topic = BufferedTable("topic", "topic_id", "topic_id", "subject_id", "parent_topic_id", "title", "description",
             "order_index", "is_published", "section")
         val learningUnit = BufferedTable("learning_unit", "learning_unit_id", "learning_unit_id", "topic_id", "unit_type",
-            "title", "practice_kind", "estimated_minutes", "round_size", "xp_reward", "sort_order", "is_published")
+            "title", "practice_kind", "estimated_minutes", "round_size", "xp_reward", "sort_order", "is_published", "group_title")
         val task = BufferedTable("task", "task_id", "task_id", "topic_id", "task_format_id", "question_text", "explanation",
             "max_points", "answer_word_limit", "is_active", "is_strict")
-        val taskOption = BufferedTable("task_option", null, "option_id", "task_id", "option_role", "option_label", "option_text", "why")
+        val taskOption = BufferedTable("task_option", null, "option_id", "task_id", "option_role", "option_label", "option_text", "why", "is_true")
         val taskKey = BufferedTable("task_key", null, "task_id", "answer_slot", "prompt_option_id", "option_id")
         val acceptedAnswer = BufferedTable("task_accepted_answer", null, "accepted_answer_id", "task_id", "answer_slot",
             "answer_text", "case_sensitive")

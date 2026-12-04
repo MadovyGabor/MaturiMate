@@ -1,0 +1,3 @@
+-- ContentDatabase v3 -> v4: the group (sub-topic) of a step and the meaning of a true/false option, as data instead of text.
+ALTER TABLE learning_unit ADD COLUMN group_title TEXT;
+ALTER TABLE task_option ADD COLUMN is_true INTEGER AS kotlin.Boolean CHECK (is_true IN (0, 1));

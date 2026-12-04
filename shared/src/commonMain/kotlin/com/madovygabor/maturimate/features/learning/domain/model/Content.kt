@@ -27,7 +27,11 @@ data class Topic(
     val section: String? = null,
 )
 
-/** The kind of a practice unit: a short test after part of a lesson, the test of a topic, or a test over a parent topic. */
+/**
+ * The kind of a practice unit: a short test after part of a lesson (MINI), the test that closes a group (TOPIC, shown as
+ * the block test), or the closing test of a topic (FINAL): on a leaf topic its tasks come from the leaf, on a parent
+ * topic from the topics below it.
+ */
 enum class PracticeKind { MINI, TOPIC, FINAL }
 
 /** A block of a lesson page: a paragraph or a box. The label of a box is an app string, not part of the content. */
@@ -48,6 +52,12 @@ sealed interface LearningUnit {
     val xpReward: Int
     val sortOrder: Int
 
+    /**
+     * The group (sub-topic or block) the step belongs to, shown above it on the path; null for a step without a group
+     * and for the final test of a topic. A plain field of the content: nothing is read out of the title.
+     */
+    val group: String?
+
     data class Summary(
         override val id: Long,
         override val topicId: Long,
@@ -56,6 +66,7 @@ sealed interface LearningUnit {
         override val estimatedMinutes: Int,
         override val xpReward: Int,
         override val sortOrder: Int,
+        override val group: String? = null,
     ) : LearningUnit
 
     data class Practice(
@@ -68,6 +79,7 @@ sealed interface LearningUnit {
         val roundSize: Int,
         override val xpReward: Int,
         override val sortOrder: Int,
+        override val group: String? = null,
     ) : LearningUnit
 }
 
@@ -100,6 +112,8 @@ data class TaskOption(
     val role: OptionRole,
     /** Why this option is wrong; shown only to a student who picked it. */
     val why: String? = null,
+    /** TRUE_FALSE only: whether this option is the true statement (the label is free); null for every other format. */
+    val isTrue: Boolean? = null,
 )
 
 /** The correct option of one answer slot; [promptLabel] is the left-hand item of a matching pair. */

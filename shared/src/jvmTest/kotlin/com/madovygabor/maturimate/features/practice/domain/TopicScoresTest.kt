@@ -41,7 +41,7 @@ class TopicScoresTest {
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
         (11L..20L).forEach { topic ->
             topicQueries.insert(Topic(topic, null, 10, "Téma $topic", null, topic, topic != 19L, null))
-            learningUnitQueries.insert(Learning_unit(topic * 10, topic, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 1, true, 0))
+            learningUnitQueries.insert(Learning_unit(topic * 10, topic, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 1, true, 0, null))
             val tasks = if (topic == 20L) 0L..2L else if (topic == 11L) 0L..5L else 0L..4L
             tasks.forEach { n ->
                 val id = topic * 10 + n

@@ -12,6 +12,8 @@ CREATE TABLE learning_unit (
     sort_order         INTEGER NOT NULL,
     is_published       INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0 CHECK (is_published IN (0, 1)),
     created_at         INTEGER NOT NULL,
+    -- the sub-topic or block a step belongs to (one language, like title); null for a step of no group and for a final test
+    group_title        TEXT,
     CONSTRAINT pk_learning_unit PRIMARY KEY (learning_unit_id),
     CONSTRAINT fk_learning_unit_topic FOREIGN KEY (topic_id)
         REFERENCES topic (topic_id) ON DELETE RESTRICT,

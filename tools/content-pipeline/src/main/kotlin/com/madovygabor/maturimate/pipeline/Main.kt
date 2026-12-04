@@ -18,6 +18,12 @@ private const val USAGE = """Usage:
       Builds the packs, puts them in the private R2 bucket and writes the release rows (run `import` first).
       Needs DATABASE_URL, R2_ACCOUNT_ID, R2_CONTENT_ACCESS_KEY_ID and R2_CONTENT_SECRET_ACCESS_KEY
       (environment or dbServer/.env); R2_CONTENT_BUCKET defaults to maturimate-content.
+  migrate-steps <content folder> [--write] [--report=<file>] [--overrides=<json>]
+      One-time move of the step structure from titles to data (content schema v4): the group of a step, the final test
+      of a leaf and is_true of true/false options. Changes the files by text patches that keep their formatting.
+      Without --write it only reports (dry run). --report writes a markdown report (a .csv name writes CSV); keep it
+      outside the repository. --overrides is a JSON file {"<unit id>": {"group": "...", "title": "..."}} for the steps
+      the rules cannot decide.
   import <content folder> [--dry-run]
       Writes the content into PostgreSQL (the server copy).
       --dry-run    only validate, write nothing
@@ -36,11 +42,28 @@ fun main(args: Array<String>) {
             val version = options["version"]?.toLongOrNull() ?: fail("--version=yyyyMMddNN is required")
             publish(File(positional[1]), version)
         }
+        command == "migrate-steps" && positional.size == 2 -> migrateSteps(
+            File(positional[1]), write = "write" in options, report = options["report"]?.takeIf { it.isNotEmpty() }?.let(::File),
+            overrides = options["overrides"]?.takeIf { it.isNotEmpty() }?.let(::File),
+        )
         command == "export" && positional.size == 3 -> {
             val version = options["version"]?.toLongOrNull() ?: fail("--version=yyyyMMddNN is required")
             export(File(positional[1]), File(positional[2]), version, options["previous"]?.let(::File), ContentKind.parse(options["kind"] ?: "full"))
         }
         else -> fail(USAGE, code = 2)
+    }
+}
+
+private fun migrateSteps(root: File, write: Boolean, report: File?, overrides: File?) {
+    if (!root.isDirectory) fail("Content folder not found: ${root.absolutePath}", code = 2)
+    val decisions = overrides?.let { StepMigration.parseOverrides(it.readText()) } ?: emptyMap()
+    val result = StepMigration(root, decisions).run(write)
+    print(result.summary())
+    result.tfErrors.take(20).forEach { System.err.println("True/false error: task ${it.taskId} (${it.file}): ${it.message}") }
+    report?.let {
+        it.absoluteFile.parentFile?.mkdirs()
+        it.writeText(if (it.extension.equals("csv", ignoreCase = true)) result.csv() else result.markdown())
+        println("Report: ${it.absolutePath}")
     }
 }
 

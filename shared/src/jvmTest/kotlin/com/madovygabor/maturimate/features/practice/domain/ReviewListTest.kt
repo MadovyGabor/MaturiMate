@@ -48,10 +48,10 @@ class ReviewListTest {
         taskFormatQueries.insert(Task_format(1, "MC_SINGLE", "MC", "CHOICE", null))
         (11L..18L).forEach { topic ->
             topicQueries.insert(Topic(topic, null, 10, "Téma $topic", null, topic, topic != 18L, null))
-            learningUnitQueries.insert(Learning_unit(topic * 10, topic, "SUMMARY", "Lecke", null, 3, 5, 10, 1, true, 0))
+            learningUnitQueries.insert(Learning_unit(topic * 10, topic, "SUMMARY", "Lecke", null, 3, 5, 10, 1, true, 0, null))
             learningUnitQueries.insertPage(Unit_page(topic * 10, 1, null))
             learningUnitQueries.insertBlock(Page_block(topic * 10, 1, 1, "PARAGRAPH", "Szöveg"))
-            learningUnitQueries.insert(Learning_unit(topic * 10 + 1, topic, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 2, true, 0))
+            learningUnitQueries.insert(Learning_unit(topic * 10 + 1, topic, "PRACTICE", "Teszt", "MINI", 2, 3, 10, 2, true, 0, null))
             taskQueries.insert(Task(topic * 10 + 5, topic, 1, "Kérdés", null, 1, null, true, false, 0))
             learningUnitQueries.insertUnitTask(Unit_task(topic * 10 + 1, topic * 10 + 5, 1, true))
         }

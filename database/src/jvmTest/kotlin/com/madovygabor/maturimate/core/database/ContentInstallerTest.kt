@@ -246,10 +246,10 @@ class ContentInstallerTest {
                 sql("INSERT INTO topic VALUES (${t.root}, ${t.subject}, NULL, '$label root ${t.subject}', NULL, 1, 1, NULL)")
                 val parent = if (danglingChild) 9999 else t.root
                 sql("INSERT INTO topic VALUES (${t.child}, NULL, $parent, '$label child ${t.subject}', NULL, 1, 1, NULL)")
-                sql("INSERT INTO learning_unit VALUES (${t.unit}, ${t.child}, 'SUMMARY', '$label unit', NULL, 1, 5, 10, 1, 1, 0)")
+                sql("INSERT INTO learning_unit VALUES (${t.unit}, ${t.child}, 'SUMMARY', '$label unit', NULL, 1, 5, 10, 1, 1, 0, NULL)")
                 sql("INSERT INTO task VALUES ($task, ${t.child}, 1, 'q', NULL, 1, NULL, 1, 0, 0)")
                 sql("INSERT INTO unit_task VALUES (${t.unit}, $task, 1, 1)")
-                sql("INSERT INTO task_option VALUES ($task, $task, 'ANSWER', 'A', 'a', NULL)")
+                sql("INSERT INTO task_option VALUES ($task, $task, 'ANSWER', 'A', 'a', NULL, NULL)")
                 sql("INSERT INTO task_key VALUES ($task, 1, NULL, $task)")
             }
             sql("PRAGMA user_version = ${ContentDatabase.Schema.version}")
