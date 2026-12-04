@@ -58,6 +58,7 @@ import com.madovygabor.maturimate.core.presentation.utils.splitGaps
 import com.madovygabor.maturimate.features.learning.domain.model.OptionRole
 import com.madovygabor.maturimate.features.learning.domain.model.Task
 import com.madovygabor.maturimate.features.learning.domain.model.TaskFormat
+import com.madovygabor.maturimate.features.learning.domain.model.TaskOption
 import com.madovygabor.maturimate.features.learning.presentation.TestUiState
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.test_answer_here
@@ -76,7 +77,8 @@ import org.jetbrains.compose.resources.stringResource
 
 private val Task.answerOptions get() = options.filter { it.role == OptionRole.ANSWER }
 
-internal fun trueFalseIcon(label: String) = if (label == "I") Icons.Rounded.Check else Icons.Rounded.Close
+/** A check for the true statement, a cross for the false one (and for an option without the value). The label is free. */
+internal fun trueFalseIcon(option: TaskOption) = if (option.isTrue == true) Icons.Rounded.Check else Icons.Rounded.Close
 
 /** The question and the answer of the task, by its format. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -98,7 +100,7 @@ internal fun ColumnScope.TaskBody(state: TestUiState.Ready, actions: TestActions
                 task.answerOptions.forEach { option ->
                     AppTrueFalseCard(
                         label = option.text.replaceFirstChar { it.uppercase() },
-                        icon = trueFalseIcon(option.label),
+                        icon = trueFalseIcon(option),
                         state = optionState(state, option.label),
                         onClick = { actions.onSelect(option.label) },
                         enabled = !state.checked,

@@ -94,12 +94,32 @@ class RichTextTest {
                 TextBlock.Numbered(listOf("első", "második")),
                 TextBlock.Paragraph("- egy\n1. vegyes"),
             ),
-            textBlocks("Bevezető.\r\n\r\n- egy\r\n- **kettő**\r\n\r\n1. első\r\n3. második\r\n\r\n- egy\r\n1. vegyes"),
+            textBlocks("Bevezető.\r\n\r\n- egy\r\n- **kettő**\r\n\r\n1. első\r\n2. második\r\n\r\n- egy\r\n1. vegyes"),
         )
         assertEquals(
             listOf(TextBlock.Paragraph("Bevezető:"), TextBlock.Bullets(listOf("első", "második"))),
             textBlocks("Bevezető:\n- első\n- második"),
         )
+    }
+
+    @Test
+    fun aNumberedLineIsAnItemOnlyInARunThatCountsUpFromOne() {
+        // a year or an ordinal at the start of a paragraph is normal text
+        assertEquals(listOf(TextBlock.Paragraph("1848. március 15-én kitört a forradalom.")), textBlocks("1848. március 15-én kitört a forradalom."))
+        assertEquals(listOf(TextBlock.Paragraph("19. ének\n20. ének")), textBlocks("19. ének\n20. ének"))
+        // a run must start at 1 and count up by one
+        assertEquals(listOf(TextBlock.Paragraph("2. második\n3. harmadik")), textBlocks("2. második\n3. harmadik"))
+        assertEquals(
+            listOf(TextBlock.Numbered(listOf("első", "második")), TextBlock.Paragraph("4. negyedik")),
+            textBlocks("1. első\n2. második\n4. negyedik"),
+        )
+        assertEquals(
+            listOf(TextBlock.Paragraph("Bevezető:"), TextBlock.Numbered(listOf("első", "második", "harmadik"))),
+            textBlocks("Bevezető:\n1. első\n2. második\n3. harmadik"),
+        )
+        // the list markers are not cut off a year in the plain text
+        assertEquals("1848. március", plainText("1848. március"))
+        assertEquals("első második", plainText("1. első\n2. második"))
     }
 
     @Test

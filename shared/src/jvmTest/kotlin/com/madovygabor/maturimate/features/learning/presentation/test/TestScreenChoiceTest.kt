@@ -121,20 +121,23 @@ class TestScreenChoiceTest : TestScreenTestBase() {
     }
 
     @Test
-    fun trueFalseIconKeysOnLabelIRegardlessOfOptionOrder() = runDesktopComposeUiTest(412, 915) {
+    fun trueFalseIconFollowsIsTrueNotTheLabel() = runDesktopComposeUiTest(412, 915) {
         Locale.setDefault(Locale.forLanguageTag("hu"))
-        assertEquals(Icons.Rounded.Check, trueFalseIcon("I"))
-        assertEquals(Icons.Rounded.Close, trueFalseIcon("H"))
+        assertEquals(Icons.Rounded.Check, trueFalseIcon(TaskOption("P", "igaz", OptionRole.ANSWER, isTrue = true)))
+        assertEquals(Icons.Rounded.Close, trueFalseIcon(TaskOption("N", "hamis", OptionRole.ANSWER, isTrue = false)))
+        // a missing value does not crash
+        assertEquals(Icons.Rounded.Close, trueFalseIcon(TaskOption("X", "?", OptionRole.ANSWER)))
 
+        // labels are free (P/N), the order too: the icons come from isTrue
         val reversed = choiceTask(
             90, TaskFormat.TRUE_FALSE, "Igaz-e?",
-            listOf("H" to "hamis", "I" to "igaz"), right = "I",
+            listOf("N" to "hamis", "P" to "igaz"), right = "P",
         )
         val calls = Calls()
         show(ready(0).copy(tasks = listOf(reversed), index = 0), calls)
 
         onNodeWithText("Igaz").performClick()
-        assertEquals(listOf("I"), calls.selected)
+        assertEquals(listOf("P"), calls.selected)
     }
 
     @Test

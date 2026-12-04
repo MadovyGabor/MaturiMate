@@ -70,46 +70,6 @@ import maturimate.shared.generated.resources.path_sign_up_step_text
 import maturimate.shared.generated.resources.path_sign_up_step_title
 import org.jetbrains.compose.resources.stringResource
 
-/** A step title split into the group (sub-topic) it starts with in the content and the rest. */
-internal data class StepTitle(val group: String?, val title: String)
-
-/**
- * The content writes the sub-topic in front of a step title ("Ókori kultúrák · Mini teszt: …"). The prefix becomes
- * the group header, and is left out of the title. A prefix that is the name of the topic itself (its final test)
- * is no group. Nothing in the content is changed.
- */
-internal fun splitStepTitle(raw: String, topicTitle: String): StepTitle {
-    val at = raw.indexOf(GROUP_SEPARATOR)
-    if (at <= 0) return StepTitle(null, raw)
-    val prefix = raw.substring(0, at).trim()
-    val rest = raw.substring(at + GROUP_SEPARATOR.length).trim()
-    if (prefix.isEmpty() || rest.isEmpty()) return StepTitle(null, raw)
-    return StepTitle(prefix.takeIf { it != topicTitle }, rest)
-}
-
-/**
- * The title a step card shows: the content's type prefix ("Mini teszt: …", "Mini test: …") is left out because the
- * chip says it, and the first letter is capitalised. A block test or a final test whose title is only its type
- * ("Blokk-teszt") is named after its group, or after the topic when it has no group.
- */
-internal fun stepCardTitle(kind: StepKind, title: String, group: String?, topicTitle: String): String {
-    val prefixes = TYPE_PREFIXES[kind].orEmpty()
-    val match = prefixes.firstNotNullOfOrNull { prefix ->
-        Regex("^" + Regex.escape(prefix) + """\s*(?:[:\-–]\s*(.*))?$""", RegexOption.IGNORE_CASE).find(title.trim())
-    }
-    if (match == null) return title
-    val rest = match.groupValues[1].trim()
-    return if (rest.isEmpty()) group ?: topicTitle else rest.replaceFirstChar { it.uppercase() }
-}
-
-private val TYPE_PREFIXES = mapOf(
-    StepKind.MINI_TEST to listOf("Mini teszt", "Mini test", "Minitest"),
-    StepKind.TOPIC_TEST to listOf("Blokk-teszt", "Blokk teszt", "Blokkový test", "Blokový test"),
-    StepKind.FINAL_TEST to listOf("Záró teszt", "Záverečný test"),
-)
-
-private const val GROUP_SEPARATOR = " · "
-
 private enum class JumpDirection { NONE, UP, DOWN }
 
 /**
@@ -170,13 +130,8 @@ internal fun TopicPathScreen(
                 else listState.animateScrollToItem(scrollTarget, offset)
             }
         }
-        val titles = remember(level) {
-            level.steps.map { step ->
-                val split = splitStepTitle(step.unit.title, level.title)
-                StepTitle(split.group, stepCardTitle(step.kind, split.title, split.group, level.title))
-            }
-        }
-        val hasGroups = titles.any { it.group != null }
+        // the group of a step is a field of the content; a path with no group at all has plain dividers
+        val hasGroups = level.steps.any { it.unit.group != null }
         LazyColumn(
             state = listState,
             modifier = Modifier.widthIn(max = layout.contentMaxWidth).fillMaxWidth(),
@@ -210,19 +165,20 @@ internal fun TopicPathScreen(
             } else {
                 itemsIndexed(level.steps, key = { _, step -> step.unit.id }) { index, step ->
                     Column(Modifier.fillMaxWidth()) {
-                        val group = titles[index].group
+                        val group = step.unit.group
                         val previous = level.steps.getOrNull(index - 1)
                         if (hasGroups) {
-                            // the name of the sub-topic on the line between two groups, and above the first one
+                            // the name of the sub-topic on the line between two groups, and above the first one;
+                            // a step without a group after grouped ones (the final test) gets the plain line
                             if (index == 0 && group != null) {
                                 AppPathGroupHeader(name = group, lineAbove = false, lineDone = step.state != StepState.TODO)
-                            } else if (index > 0 && group != titles[index - 1].group) {
+                            } else if (index > 0 && group != previous?.unit?.group) {
                                 AppPathGroupHeader(name = group, lineAbove = true, lineDone = previous?.state == StepState.DONE)
                             }
                         } else if (previous?.kind == StepKind.TOPIC_TEST) {
                             AppPathGroupHeader(name = null, lineAbove = true, lineDone = previous.state == StepState.DONE)
                         }
-                        Step(step, titles[index].title, isFirst = index == 0 && !(hasGroups && group != null), isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
+                        Step(step, step.unit.title, isFirst = index == 0 && !(hasGroups && group != null), isLast = index == level.steps.lastIndex, onClick = { onStepClick(step) })
                     }
                 }
             }
@@ -295,28 +251,28 @@ private fun TopicPathPreviewContent() {
         parentTitle = "Irodalom",
         steps = listOf(
             PathStep(
-                unit = LearningUnit.Summary(1L, 1L, "Életrajz és pályakezdés", emptyList(), 5, 10, 1),
+                unit = LearningUnit.Summary(1L, 1L, "Életrajz és pályakezdés", emptyList(), 5, 10, 1, group = "Élet"),
                 kind = StepKind.LESSON,
                 state = StepState.DONE,
             ),
             PathStep(
-                unit = LearningUnit.Practice(2L, 1L, "Villámteszt", 3, PracticeKind.MINI, 5, 10, 2),
+                unit = LearningUnit.Practice(2L, 1L, "Gyermekkor és iskolák", 3, PracticeKind.MINI, 5, 10, 2, group = "Élet"),
                 kind = StepKind.MINI_TEST,
                 state = StepState.DONE,
             ),
             PathStep(
-                unit = LearningUnit.Practice(3L, 1L, "Blokk teszt", 6, PracticeKind.TOPIC, 10, 20, 3),
+                unit = LearningUnit.Practice(3L, 1L, "Élet", 6, PracticeKind.TOPIC, 10, 20, 3, group = "Élet"),
                 kind = StepKind.TOPIC_TEST,
                 state = StepState.CURRENT,
             ),
             PathStep(
-                unit = LearningUnit.Summary(4L, 1L, "Forradalmi költészet", emptyList(), 6, 10, 4),
+                unit = LearningUnit.Summary(4L, 1L, "Forradalmi költészet", emptyList(), 6, 10, 4, group = "Költészet"),
                 kind = StepKind.LESSON,
                 state = StepState.TODO,
             ),
             PathStep(
-                unit = LearningUnit.Practice(5L, 1L, "Záró teszt", 10, PracticeKind.TOPIC, 15, 30, 5),
-                kind = StepKind.TOPIC_TEST,
+                unit = LearningUnit.Practice(5L, 1L, "Petőfi Sándor", 10, PracticeKind.FINAL, 15, 30, 5),
+                kind = StepKind.FINAL_TEST,
                 state = StepState.TODO,
             ),
         ),

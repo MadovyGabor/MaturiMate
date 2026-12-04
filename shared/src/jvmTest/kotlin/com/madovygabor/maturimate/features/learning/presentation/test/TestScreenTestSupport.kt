@@ -44,7 +44,7 @@ abstract class TestScreenTestBase {
         explanation: String? = null,
     ) = Task(
         id, 1, format, question, explanation, 1, null, true,
-        options = options.map { (label, text) -> TaskOption(label, text, OptionRole.ANSWER, why[label]) },
+        options = options.map { (label, text) -> TaskOption(label, text, OptionRole.ANSWER, why[label], isTrue = if (format == TaskFormat.TRUE_FALSE) text == "igaz" else null) },
         key = listOf(KeySlot(1, right, null)), acceptedAnswers = emptyList(), attachments = emptyList(),
     )
 

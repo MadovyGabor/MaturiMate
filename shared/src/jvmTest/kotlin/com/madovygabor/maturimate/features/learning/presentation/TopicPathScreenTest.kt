@@ -22,7 +22,6 @@ import java.util.Locale
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -35,35 +34,17 @@ class TopicPathScreenTest {
 
     private val jumpLabel = "Ugrás a következő lépésre"
 
-    private fun lesson(id: Long, title: String, state: StepState) =
-        PathStep(LearningUnit.Summary(id, 1L, title, emptyList(), 4, 10, id.toInt()), StepKind.LESSON, state)
+    private fun lesson(id: Long, title: String, state: StepState, group: String? = null) =
+        PathStep(LearningUnit.Summary(id, 1L, title, emptyList(), 4, 10, id.toInt(), group), StepKind.LESSON, state)
 
-    private fun mini(id: Long, title: String, state: StepState) =
-        PathStep(LearningUnit.Practice(id, 1L, title, 5, PracticeKind.MINI, 5, 10, id.toInt()), StepKind.MINI_TEST, state)
+    private fun mini(id: Long, title: String, state: StepState, group: String? = null) =
+        PathStep(LearningUnit.Practice(id, 1L, title, 5, PracticeKind.MINI, 5, 10, id.toInt(), group), StepKind.MINI_TEST, state)
 
-    private fun block(id: Long, title: String, state: StepState) =
-        PathStep(LearningUnit.Practice(id, 1L, title, 8, PracticeKind.TOPIC, 10, 20, id.toInt()), StepKind.TOPIC_TEST, state)
+    private fun block(id: Long, title: String, state: StepState, group: String? = null) =
+        PathStep(LearningUnit.Practice(id, 1L, title, 8, PracticeKind.TOPIC, 10, 20, id.toInt(), group), StepKind.TOPIC_TEST, state)
 
-    @Test
-    fun splitStepTitleTakesTheGroupOutOfTheTitle() {
-        assertEquals(StepTitle("Ókori kultúrák", "Mini teszt: a görög"), splitStepTitle("Ókori kultúrák · Mini teszt: a görög", "Az ókor irodalma"))
-        // the topic's own name is no group, but is still left out of the title
-        assertEquals(StepTitle(null, "Záró teszt"), splitStepTitle("Az ókor irodalma · Záró teszt", "Az ókor irodalma"))
-        assertEquals(StepTitle(null, "Csak cím"), splitStepTitle("Csak cím", "Az ókor irodalma"))
-        assertNull(splitStepTitle(" · x", "T").group)
-    }
-
-    @Test
-    fun stepCardTitleLeavesOutTheTypePrefixAndNamesBlockAndFinalTests() {
-        assertEquals("A kommunikáció folyamata", stepCardTitle(StepKind.MINI_TEST, "Mini teszt: a kommunikáció folyamata", "A kommunikáció", "T"))
-        assertEquals("Prvý krok", stepCardTitle(StepKind.MINI_TEST, "Mini test: prvý krok", null, "T"))
-        assertEquals("A kommunikáció", stepCardTitle(StepKind.TOPIC_TEST, "Blokk-teszt", "A kommunikáció", "T"))
-        assertEquals("Az ókor irodalma", stepCardTitle(StepKind.FINAL_TEST, "Záró teszt", null, "Az ókor irodalma"))
-        assertEquals("Skupina", stepCardTitle(StepKind.TOPIC_TEST, "Blokkový test", "Skupina", "T"))
-        // a lesson keeps its title, and a title that only starts like a type is left alone
-        assertEquals("Mini teszt: nem lecke", stepCardTitle(StepKind.LESSON, "Mini teszt: nem lecke", null, "T"))
-        assertEquals("Mini tesztek világa", stepCardTitle(StepKind.MINI_TEST, "Mini tesztek világa", null, "T"))
-    }
+    private fun final(id: Long, title: String, state: StepState) =
+        PathStep(LearningUnit.Practice(id, 1L, title, 10, PracticeKind.FINAL, 15, 30, id.toInt()), StepKind.FINAL_TEST, state)
 
     @Test
     fun headerShowsOnlyTheDescriptionUnderTheTitleAndNoProgress() = runDesktopComposeUiTest(width = 400, height = 800) {
@@ -86,14 +67,14 @@ class TopicPathScreenTest {
             "Út", null,
             listOf(
                 lesson(1, "Első", StepState.DONE),
-                mini(2, "Mini teszt: második", StepState.CURRENT),
+                mini(2, "Második", StepState.CURRENT),
                 lesson(3, "Harmadik", StepState.TODO),
             ),
         )
         setContent { AppTheme { TopicPathScreen(level, "Magyar", onBack = {}, onStepClick = {}) } }
         onNodeWithText("Kész").assertDoesNotExist()
         onNodeWithText("Következő").assertDoesNotExist()
-        // the type prefix is not repeated in the title, and its first letter is a capital
+        // the title is shown as the content has it
         onNodeWithText("Második").assertIsDisplayed()
         val state = onNodeWithText("Második").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.StateDescription)
         assertEquals("Következő", state)
@@ -101,29 +82,29 @@ class TopicPathScreenTest {
         assertEquals("Kész", done)
     }
 
+    private fun hu() = Locale.setDefault(Locale.forLanguageTag("hu"))
+
     @Test
-    fun groupNamesStandOnTheLinesAndThePrefixIsNotRepeated() = runDesktopComposeUiTest(width = 400, height = 1200) {
-        Locale.setDefault(Locale.forLanguageTag("hu"))
+    fun groupHeadersComeFromTheUnitGroupAndAChangingGroupMakesANewOne() = runDesktopComposeUiTest(width = 400, height = 1400) {
+        hu()
         val level = TopicLevel.Path(
             title = "Az ókor irodalma",
             parentTitle = null,
             steps = listOf(
-                lesson(1, "Ókori kultúrák · Az ókor kultúrái", StepState.DONE),
-                mini(2, "Ókori kultúrák · Mini teszt: kultúrák", StepState.DONE),
-                block(3, "Ókori kultúrák · Blokk-teszt", StepState.CURRENT),
-                lesson(4, "Görög mitológia · Az istenek", StepState.TODO),
-                mini(5, "Görög mitológia · Mini teszt: istenek", StepState.TODO),
+                lesson(1, "Az ókor kultúrái", StepState.DONE, "Ókori kultúrák"),
+                mini(2, "Kultúrák", StepState.DONE, "Ókori kultúrák"),
+                block(3, "Ókori kultúrák", StepState.CURRENT, "Ókori kultúrák"),
+                lesson(4, "Az istenek", StepState.TODO, "Görög mitológia"),
+                mini(5, "Istenek", StepState.TODO, "Görög mitológia"),
             ),
         )
         setContent { AppTheme { TopicPathScreen(level, "Magyar", onBack = {}, onStepClick = {}) } }
 
         // one header on top of the first group and one on the line between the groups
-        // (the block test of a group is titled with the group's name, so the name stands twice)
+        // (the block test is titled with the group's name, so that name stands twice)
         assertEquals(2, onAllNodesWithText("Ókori kultúrák").fetchSemanticsNodes().size)
         assertEquals(1, onAllNodesWithText("Görög mitológia").fetchSemanticsNodes().size)
         onNodeWithText("Az ókor kultúrái").assertIsDisplayed()
-        onNodeWithText("Ókori kultúrák · Az ókor kultúrái").assertDoesNotExist()
-        onNodeWithText("Görög mitológia · Az istenek").assertDoesNotExist()
         // the kind of the step is a chip, the amount stands next to it without a dot
         assertEquals(2, onAllNodesWithText("Lecke").fetchSemanticsNodes().size)
         assertEquals(2, onAllNodesWithText("Mini teszt").fetchSemanticsNodes().size)
@@ -131,6 +112,48 @@ class TopicPathScreenTest {
         assertTrue(onAllNodesWithText("4 perc").fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodesWithText("5 feladat").fetchSemanticsNodes().isNotEmpty())
         onNodeWithText("Lecke · 4 perc").assertDoesNotExist()
+    }
+
+    @Test
+    fun theFinalTestWithoutAGroupGetsThePlainDividerAndNoHeader() = runDesktopComposeUiTest(width = 400, height = 1400) {
+        hu()
+        val level = TopicLevel.Path(
+            title = "Az ókor irodalma",
+            parentTitle = null,
+            steps = listOf(
+                lesson(1, "Kultúrák", StepState.DONE, "Ókori kultúrák"),
+                block(2, "Ókori kultúrák", StepState.DONE, "Ókori kultúrák"),
+                final(3, "Az ókor irodalma", StepState.CURRENT),
+            ),
+        )
+        setContent { AppTheme { TopicPathScreen(level, "Magyar", onBack = {}, onStepClick = {}) } }
+
+        // the group name stands on the first header and on the block test; the final test's title is the topic's
+        assertEquals(2, onAllNodesWithText("Ókori kultúrák").fetchSemanticsNodes().size)
+        // the topic's name: the screen title and the final test card
+        assertEquals(2, onAllNodesWithText("Az ókor irodalma").fetchSemanticsNodes().size)
+        assertEquals(1, onAllNodesWithText("Záró teszt").fetchSemanticsNodes().size)
+        onNodeWithText("Záró teszt").assertIsDisplayed()
+    }
+
+    @Test
+    fun noHeaderShowsWithoutGroupsAndTheTitleIsShownAsItIs() = runDesktopComposeUiTest(width = 400, height = 1400) {
+        hu()
+        val level = TopicLevel.Path(
+            title = "Út",
+            parentTitle = null,
+            steps = listOf(
+                lesson(1, "Mini teszt: Első", StepState.DONE),
+                block(2, "Blokk", StepState.CURRENT),
+                lesson(3, "Harmadik", StepState.TODO),
+            ),
+        )
+        setContent { AppTheme { TopicPathScreen(level, "Magyar", onBack = {}, onStepClick = {}) } }
+
+        // no parsing: the title is not changed, and nothing but the three cards and their chips is there
+        onNodeWithText("Mini teszt: Első").assertIsDisplayed()
+        onNodeWithText("Blokk").assertIsDisplayed()
+        assertEquals(1, onAllNodesWithText("Blokk-teszt").fetchSemanticsNodes().size)
     }
 
     private fun longPath(current: Int, total: Int = 30) = TopicLevel.Path(

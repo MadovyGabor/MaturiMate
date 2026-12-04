@@ -107,7 +107,8 @@ fun splitGaps(text: String): List<TextPart> = buildList {
     if (last < text.length) add(TextPart.Text(text.substring(last)))
 }
 
-private val LIST_MARKER = Regex("""(?m)^(-|\d+\.)\s+""")
+// A single digit: lists are short, and a line like "1848. március…" or "19. ének" is no list item.
+private val LIST_MARKER = Regex("""(?m)^(-|\d\.)\s+""")
 
 /** A text as plain words, for a line in a list: the markers are removed and a `[[n]]` gap becomes an ellipsis. */
 fun plainText(text: String): String =
@@ -125,13 +126,14 @@ sealed interface TextBlock {
 }
 
 private val BULLET_LINE = Regex("""^-\s+(.+)$""")
-private val NUMBERED_LINE = Regex("""^\d+\.\s+(.+)$""")
+private val NUMBERED_LINE = Regex("""^(\d+)\.\s+(.+)$""")
 
 private enum class LineKind { PROSE, BULLET, NUMBERED }
 
 /**
  * Splits a text at its blank lines into blocks. A block whose lines all start with `- ` is a bulleted list, one whose
- * lines all start with `1. ` (any number) a numbered list; the numbers shown follow the position, not the written number.
+ * lines are numbered `1.`, `2.`, `3.`… a numbered list. A numbered line counts as an item only when it continues a
+ * run that starts at `1.` and counts up by one; otherwise it stays normal text ("1848. március…", "19. ének").
  * Transitions between prose lines and a single list kind are split into separate blocks, while blocks that directly mix
  * bullets and numbered items remain plain text paragraphs.
  */
@@ -142,17 +144,21 @@ fun textBlocks(text: String): List<TextBlock> = buildList {
         if (lines.isEmpty()) continue
         var hasBullet = false
         var hasNumbered = false
+        var run = 0
         val tagged = lines.map { line ->
             val bullet = BULLET_LINE.matchEntire(line)?.groupValues?.get(1)
             if (bullet != null) {
                 hasBullet = true
                 return@map LineKind.BULLET to bullet
             }
-            val numbered = NUMBERED_LINE.matchEntire(line)?.groupValues?.get(1)
-            if (numbered != null) {
+            val numbered = NUMBERED_LINE.matchEntire(line)
+            val number = numbered?.groupValues?.get(1)?.toIntOrNull()
+            if (numbered != null && number == run + 1) {
+                run = number
                 hasNumbered = true
-                return@map LineKind.NUMBERED to numbered
+                return@map LineKind.NUMBERED to numbered.groupValues[2]
             }
+            run = 0
             LineKind.PROSE to line
         }
         if (hasBullet && hasNumbered) {
