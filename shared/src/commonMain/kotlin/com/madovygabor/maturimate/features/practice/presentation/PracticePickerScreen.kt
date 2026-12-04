@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.practice.presentation
 
+import com.madovygabor.maturimate.features.userProfile.presentation.subjectName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,10 +37,8 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppChoiceChip
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppTextField
 import com.madovygabor.maturimate.core.presentation.uiComponents.CheckRowStyle
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppLoadError
-import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.practice.domain.PracticeNode
 import com.madovygabor.maturimate.features.practice.domain.PracticeSubject
-import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.common_back
 import maturimate.shared.generated.resources.picker_collapse
@@ -155,7 +154,7 @@ fun PickerContent(state: PickerUiState, actions: PickerActions) {
 private fun SubjectCard(subject: PracticeSubject, state: PickerUiState.Ready, actions: PickerActions) {
     val spacing = MaterialTheme.spacing
     val colors = MaterialTheme.colorScheme
-    val name = CatalogSubject.byId(subject.subject.id)?.let { stringResource(it.label) } ?: subject.subject.nameHu
+    val name = subjectName(subject.subject)
     val leafIds = subject.parts.flatMap { it.leafIds }
     val leaves = allNodes(subject.parts).filter { it.children.isEmpty() }
     val open = subject.subject.id in state.openSubjects

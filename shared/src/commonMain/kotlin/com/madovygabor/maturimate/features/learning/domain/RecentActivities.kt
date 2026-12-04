@@ -102,7 +102,7 @@ class RecentActivities(
             val unit = unit(id) ?: continue
             found += RecentActivity(
                 id, unit.title, topic(unit), ActivityKind.TEST, at = finished,
-                passed = (attempt.maxPoints ?: 0) > 0 && attempt.earnedPoints == attempt.maxPoints,
+                passed = TestRecorder.passed(attempt.earnedPoints, attempt.maxPoints),
                 earnedPoints = attempt.earnedPoints, maxPoints = attempt.maxPoints,
             )
         }

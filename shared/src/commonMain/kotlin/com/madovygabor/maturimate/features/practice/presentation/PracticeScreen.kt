@@ -1,5 +1,7 @@
 package com.madovygabor.maturimate.features.practice.presentation
 
+import com.madovygabor.maturimate.core.presentation.utils.percentText
+import com.madovygabor.maturimate.features.userProfile.presentation.subjectName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,11 +46,9 @@ import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.foundation.layout.Row
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppProgressBar
-import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.practice.domain.ScoreSummary
 import com.madovygabor.maturimate.features.practice.domain.TopicScore
 import com.madovygabor.maturimate.features.practice.domain.TopicScores
-import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import maturimate.shared.generated.resources.scores_title
 import maturimate.shared.generated.resources.scores_empty
 import maturimate.shared.generated.resources.scores_weak
@@ -246,7 +246,7 @@ private fun GroupTitle(text: String) {
 private fun ScoreRow(score: TopicScore, weak: Boolean, onPractice: () -> Unit) {
     val spacing = MaterialTheme.spacing
     val colors = MaterialTheme.colorScheme
-    val subject = CatalogSubject.byId(score.subject.id)?.let { stringResource(it.label) } ?: score.subject.nameHu
+    val subject = subjectName(score.subject)
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh) {
         Column(Modifier.padding(horizontal = spacing.space4, vertical = spacing.space3), verticalArrangement = Arrangement.spacedBy(spacing.space2)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,7 +254,7 @@ private fun ScoreRow(score: TopicScore, weak: Boolean, onPractice: () -> Unit) {
                     Text(score.topic.title, style = MaterialTheme.typography.titleSmall)
                     Text(subject, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
-                Text("${score.percent}%", style = MaterialTheme.typography.titleMedium)
+                Text(percentText(score.percent), style = MaterialTheme.typography.titleMedium)
             }
             AppProgressBar(score.percent / 100f, color = if (weak) colors.error else MaterialTheme.extendedColors.success)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -296,7 +296,7 @@ private fun ReviewCard(items: List<ReviewItem>, onReview: (Long) -> Unit) {
             }
             Text(stringResource(Res.string.review_lead), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             items.forEach { item ->
-                val subject = CatalogSubject.byId(item.subject.id)?.let { stringResource(it.label) } ?: item.subject.nameHu
+                val subject = subjectName(item.subject)
                 // as in the prototype: the topic and, beside it, how long ago in bold; the subject and the button below
                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh) {
                     Column(Modifier.padding(horizontal = spacing.space4, vertical = spacing.space3), verticalArrangement = Arrangement.spacedBy(spacing.space2)) {

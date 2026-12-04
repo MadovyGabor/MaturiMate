@@ -1,5 +1,7 @@
 package com.madovygabor.maturimate.features.appOnboarding.presentation.subjects
 
+import com.madovygabor.maturimate.features.userProfile.domain.SubjectItem
+import com.madovygabor.maturimate.features.userProfile.domain.LevelChoice
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

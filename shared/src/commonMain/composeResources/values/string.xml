@@ -86,6 +86,10 @@
     <string name="date_picker_title">Dátum maturity</string>
     <!-- %1$d year, %2$s month name (genitive), %3$d day -->
     <string name="date_long">%3$d. %2$s %1$d</string>
+    <!-- %1$d month number, %2$d day -->
+    <string name="date_short">%2$d. %1$d.</string>
+    <!-- %1$d percent; Slovak writes a space before the sign -->
+    <string name="percent_value">%1$d %</string>
     <string-array name="months">
         <item>januára</item>
         <item>februára</item>

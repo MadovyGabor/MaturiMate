@@ -1,5 +1,7 @@
 package com.madovygabor.maturimate.features.profileDetails.presentation
 
+import com.madovygabor.maturimate.core.presentation.utils.shortDate
+import com.madovygabor.maturimate.core.presentation.utils.percentText
 import maturimate.shared.generated.resources.nav_practice
 import com.madovygabor.maturimate.features.learning.presentation.practiceResult
 import com.madovygabor.maturimate.features.learning.presentation.placeAndDay
@@ -310,7 +312,7 @@ private fun line(title: String, count: LessonTestCount): ProgressLine {
     return ProgressLine(
         title = title,
         fraction = fraction,
-        percent = "${(fraction * 100).roundToInt()}%",
+        percent = percentText((fraction * 100).roundToInt()),
         details = listOf(
             stringResource(Res.string.profile_lessons_count, count.lessons.done, count.lessons.total),
             stringResource(Res.string.profile_tests_count, count.tests.done, count.tests.total),
@@ -351,7 +353,7 @@ private fun dayText(activity: RecentActivity, today: LocalDate, zone: TimeZone):
     return when (day) {
         today -> stringResource(Res.string.home_when_today)
         today.minus(DatePeriod(days = 1)) -> stringResource(Res.string.home_when_yesterday)
-        else -> "${day.day}. ${day.month.ordinal + 1}."
+        else -> shortDate(day)
     }
 }
 

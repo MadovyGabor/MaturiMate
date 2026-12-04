@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import com.madovygabor.maturimate.core.presentation.utils.shortDate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -316,7 +317,7 @@ private fun ContinueCard(summary: HomeSummary, onContinue: (ContinueTarget) -> U
                 Text(stringResource(Res.string.home_all_done_text), style = MaterialTheme.typography.bodyMedium)
             } else {
                 Text(
-                    "${stepKindLabel(next.kind)} · ${next.topicTitle}",
+                    stringResource(Res.string.home_activity_meta, stepKindLabel(next.kind), next.topicTitle),
                     style = MaterialTheme.typography.labelMedium,
                 )
                 Text(next.unit.title, style = MaterialTheme.typography.headlineSmall)
@@ -410,7 +411,7 @@ private fun ActivityRow(activity: RecentActivity, today: kotlinx.datetime.LocalD
     val whenText = when (day) {
         today -> stringResource(Res.string.home_when_today)
         today.minus(DatePeriod(days = 1)) -> stringResource(Res.string.home_when_yesterday)
-        else -> "${day.day}. ${day.month.ordinal + 1}."
+        else -> shortDate(day)
     }
     val (result, resultStyle) = when {
         activity.kind.isPractice -> practiceResult(activity)

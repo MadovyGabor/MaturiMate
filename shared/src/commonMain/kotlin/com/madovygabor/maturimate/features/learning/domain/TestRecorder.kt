@@ -118,6 +118,14 @@ class TestRecorder(
         /** A round is passed when every task of it is answered right. */
         fun passed(entries: List<RoundEntry>): Boolean = entries.isNotEmpty() && entries.all { it.correct }
 
+        /**
+         * The same rule read from the saved points of a round (the history has no entries): every task right means
+         * the full points. A right answer earns [Task.maxPoints] and a wrong one less (a task has at least one point),
+         * so the two agree; the unlocking of the path stays with [passed] of the entries.
+         */
+        fun passed(earnedPoints: Int?, maxPoints: Int?): Boolean =
+            (maxPoints ?: 0) > 0 && earnedPoints == maxPoints
+
         /** The full points for a right answer; a task with several slots (pairs, gaps) earns by the share of right slots. */
         fun earnedPoints(task: Task, result: AnswerResult): Int {
             if (result.correct) return task.maxPoints

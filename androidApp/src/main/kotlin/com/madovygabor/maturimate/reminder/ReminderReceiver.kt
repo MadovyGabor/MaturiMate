@@ -82,6 +82,7 @@ class ReminderReceiver : BroadcastReceiver(), KoinComponent {
             // the official date when it replaces the rule's (the same calendar as the home screen)
             daysToExam = ExamCalendar(get<ExamDateRepository>().dates.first()).effectiveDate(profile.graduationDate)?.let { today.daysUntil(it) },
             dayNumber = today.toEpochDays(),
+            variantCount = ::variantCount,
         )
         show(context, profile.uiLanguage, message)
     }
@@ -99,6 +100,15 @@ class ReminderReceiver : BroadcastReceiver(), KoinComponent {
     }
 
     private companion object {
+        /** The number of texts of a kind: the resource lists below are the only place that says it. */
+        fun variantCount(kind: ReminderKind): Int = when (kind) {
+            ReminderKind.PLAIN -> PLAIN.size
+            ReminderKind.COMEBACK -> COMEBACK.size
+            ReminderKind.STREAK_SHORT -> STREAK_SHORT.size
+            ReminderKind.STREAK_LONG -> STREAK_LONG.size
+            ReminderKind.EXAM -> EXAM.size
+        }
+
         val PLAIN = listOf(R.string.reminder_plain_1, R.string.reminder_plain_2, R.string.reminder_plain_3)
         val COMEBACK = listOf(R.string.reminder_comeback_1, R.string.reminder_comeback_2)
         val STREAK_SHORT = listOf(R.string.reminder_streak_short_1, R.string.reminder_streak_short_2, R.string.reminder_streak_short_3)

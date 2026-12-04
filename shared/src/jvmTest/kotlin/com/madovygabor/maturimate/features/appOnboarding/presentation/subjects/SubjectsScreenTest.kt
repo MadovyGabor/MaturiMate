@@ -1,5 +1,7 @@
 package com.madovygabor.maturimate.features.appOnboarding.presentation.subjects
 
+import com.madovygabor.maturimate.features.userProfile.domain.SubjectItem
+import com.madovygabor.maturimate.features.userProfile.domain.LevelChoice
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue

@@ -203,6 +203,29 @@ class TestRecorderTest {
     }
 
     @Test
+    fun theHistoryReadsPassedFromPointsAndAgreesWithTheRoundRule() {
+        // the same rule from the saved points: full points of a round with points
+        assertEquals(true, TestRecorder.passed(5, 5))
+        assertEquals(false, TestRecorder.passed(4, 5))
+        assertEquals(false, TestRecorder.passed(0, 0))
+        assertEquals(false, TestRecorder.passed(null, null))
+        // every combination of right and wrong answers: the entries and their points give the same verdict
+        for (total in 1..4) for (mask in 0 until (1 shl total)) {
+            val entries = List(total) { index ->
+                val right = mask and (1 shl index) != 0
+                val given = Answer.Choice(mapOf(1 to if (right) "B" else "A"))
+                val result = AnswerChecker.check(multipleChoice, given)
+                RoundEntry(multipleChoice, given, result, TestRecorder.earnedPoints(multipleChoice, result), multipleChoice.maxPoints)
+            }
+            assertEquals(
+                TestRecorder.passed(entries),
+                TestRecorder.passed(entries.sumOf { it.earnedPoints }, entries.sumOf { it.maxPoints }),
+                "mask $mask of $total",
+            )
+        }
+    }
+
+    @Test
     fun anEarlierStartOfTheUnitIsKeptAndADoneUnitStaysDone() = runBlocking {
         progress.saveUnitProgress(UnitProgress(51, UnitProgressStatus.COMPLETED, Instant.fromEpochMilliseconds(100), Instant.fromEpochMilliseconds(200))).data()
         val id = recorder.start(51).data()

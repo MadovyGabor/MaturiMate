@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.profileDetails.presentation
 
+import com.madovygabor.maturimate.features.userProfile.domain.SubjectChoice
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -181,7 +182,7 @@ class SettingsEditPagesTest : SettingsTestBase() {
         assertEquals(LocalDate(2028, 5, 4), repo.profile.first()!!.graduationDate)
 
         val (items, level) = buildSubjectItems(runBlocking { repo.profile.first()!! })
-        assertEquals(listOf(1L, 5L, 6L), toUserSubjects(items, level).map { it.subjectId })
+        assertEquals(listOf(1L, 5L, 6L), SubjectChoice.toUserSubjects(items, level).map { it.subjectId })
     }
 
     @Test

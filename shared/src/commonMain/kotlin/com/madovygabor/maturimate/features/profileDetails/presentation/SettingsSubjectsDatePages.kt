@@ -37,12 +37,12 @@ import com.madovygabor.maturimate.core.presentation.uiComponents.AppChoiceCard
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppChoiceChip
 import com.madovygabor.maturimate.core.presentation.uiComponents.AppDatePickerDialog
 import com.madovygabor.maturimate.core.presentation.utils.longDate
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.LevelChoice
-import com.madovygabor.maturimate.features.appOnboarding.presentation.subjects.SubjectItem
+import com.madovygabor.maturimate.features.userProfile.domain.LevelChoice
+import com.madovygabor.maturimate.features.userProfile.domain.SubjectChoice
+import com.madovygabor.maturimate.features.userProfile.domain.SubjectItem
 import com.madovygabor.maturimate.features.userProfile.presentation.label
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
 import com.madovygabor.maturimate.features.userProfile.domain.ExamDates
-import com.madovygabor.maturimate.features.userProfile.domain.SubjectLevel
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfile
 import com.madovygabor.maturimate.features.userProfile.domain.UserRole
 import com.madovygabor.maturimate.features.userProfile.domain.UserSubject
@@ -74,33 +74,8 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
-internal fun buildSubjectItems(profile: UserProfile): Pair<List<SubjectItem>, LevelChoice?> {
-    val role = profile.role
-    val saved = profile.subjects.mapNotNull { CatalogSubject.byId(it.subjectId) }
-    val offered = CatalogSubject.offeredTo(role, profile.teachingLanguage)
-    val shown = if (role == UserRole.TEACHER) offered else offered - CatalogSubject.ENGLISH_B2
-    val items = shown.map { subject ->
-        val locked = role == UserRole.STUDENT && subject.compulsory
-        val asksLevel = role != UserRole.TEACHER && subject.level != null
-        val isSaved = if (asksLevel) saved.any { it.level != null } else subject in saved
-        SubjectItem(
-            subject = subject,
-            selected = locked || isSaved,
-            locked = locked,
-            asksLevel = asksLevel,
-        )
-    }
-    val savedLevel = if (role == UserRole.TEACHER) null else saved.firstNotNullOfOrNull { it.level }
-    return items to savedLevel?.let { LevelChoice.valueOf(it.name) }
-}
-
-internal fun toUserSubjects(items: List<SubjectItem>, level: LevelChoice?): List<UserSubject> {
-    val resolvedLevel = if (level == LevelChoice.B2) SubjectLevel.B2 else SubjectLevel.B1
-    return items.filter { it.selected }.map { item ->
-        val subject = if (item.asksLevel) CatalogSubject.english(resolvedLevel) else item.subject
-        UserSubject(subjectId = subject.id, compulsory = item.locked)
-    }
-}
+internal fun buildSubjectItems(profile: UserProfile): Pair<List<SubjectItem>, LevelChoice?> =
+    SubjectChoice.items(profile.role, profile.teachingLanguage, profile.subjects) to SubjectChoice.savedLevel(profile.role, profile.subjects)
 
 @Composable
 fun SettingsSubjectsPage(
@@ -122,10 +97,8 @@ fun SettingsSubjectsPage(
             item.copy(selected = item.locked || item.subject.id in selectedIds)
         }
     }
-    val selectedSubjects = items.filter { it.selected }
-    val needsLevel = selectedSubjects.any { it.asksLevel }
-    val isValid = items.isNotEmpty() && selectedSubjects.isNotEmpty() && (!needsLevel || level != null)
-    val targetSubjects = remember(items, level) { toUserSubjects(items, level) }
+    val isValid = remember(items, level) { SubjectChoice.isValid(items, level) }
+    val targetSubjects = remember(items, level) { SubjectChoice.toUserSubjects(items, level) }
     val savedSet = remember(profile.subjects) { profile.subjects.map { it.subjectId to it.compulsory }.toSet() }
     val currentSet = targetSubjects.map { it.subjectId to it.compulsory }.toSet()
     val changed = afterChange || currentSet != savedSet

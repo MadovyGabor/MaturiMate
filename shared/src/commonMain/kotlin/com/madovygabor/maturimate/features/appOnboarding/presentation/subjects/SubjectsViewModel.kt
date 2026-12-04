@@ -7,10 +7,11 @@ import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarContr
 import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarKind
 import com.madovygabor.maturimate.features.appOnboarding.presentation.profileSetup.error.toUiText
 import com.madovygabor.maturimate.features.userProfile.domain.CatalogSubject
-import com.madovygabor.maturimate.features.userProfile.domain.SubjectLevel
+import com.madovygabor.maturimate.features.userProfile.domain.LevelChoice
+import com.madovygabor.maturimate.features.userProfile.domain.SubjectChoice
+import com.madovygabor.maturimate.features.userProfile.domain.SubjectItem
 import com.madovygabor.maturimate.features.userProfile.domain.UserProfileRepository
 import com.madovygabor.maturimate.features.userProfile.domain.UserRole
-import com.madovygabor.maturimate.features.userProfile.domain.UserSubject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,29 +19,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.madovygabor.maturimate.core.presentation.utils.readOrNull
 
-/** The English level answer; "I don't know yet" is saved as B1. */
-enum class LevelChoice { B1, B2, UNKNOWN }
-
-/** One row of the subject list. */
-data class SubjectItem(
-    val subject: CatalogSubject,
-    val selected: Boolean,
-    /** Compulsory for a student: preselected and cannot be removed. */
-    val locked: Boolean,
-    /** English shown once, with the level question; the level decides which English subject is saved. */
-    val asksLevel: Boolean = false,
-)
-
 data class SubjectsUiState(
     val role: UserRole? = null,
     val items: List<SubjectItem> = emptyList(),
     val level: LevelChoice? = null,
     val saving: Boolean = false,
 ) {
-    private val selectedSubjects get() = items.filter { it.selected }
-    val needsLevel: Boolean get() = selectedSubjects.any { it.asksLevel }
-    val canContinue: Boolean
-        get() = items.isNotEmpty() && selectedSubjects.isNotEmpty() && (!needsLevel || level != null) && !saving
+    val needsLevel: Boolean get() = SubjectChoice.needsLevel(items)
+    val canContinue: Boolean get() = SubjectChoice.isValid(items, level) && !saving
 }
 
 /**
@@ -60,28 +46,14 @@ class SubjectsViewModel(
         viewModelScope.launch {
             val profile = readOrNull { repository.currentProfile() }
             val role = profile?.role
-            val saved = profile?.subjects.orEmpty().mapNotNull { CatalogSubject.byId(it.subjectId) }
-            val offered = CatalogSubject.offeredTo(role, profile?.teachingLanguage)
-            // everyone but a teacher sees one English card, with the level question
-            val shown = if (role == UserRole.TEACHER) offered else offered - CatalogSubject.ENGLISH_B2
-            val items = shown.map { subject ->
-                val locked = role == UserRole.STUDENT && subject.compulsory
-                val asksLevel = role != UserRole.TEACHER && subject.level != null
-                val isSaved = if (asksLevel) saved.any { it.level != null } else subject in saved
-                SubjectItem(
-                    subject = subject,
-                    // nothing saved yet: a student starts with the compulsory subjects
-                    selected = locked || isSaved,
-                    locked = locked,
-                    asksLevel = asksLevel,
-                )
-            }
-            val savedLevel = if (role == UserRole.TEACHER) null else saved.firstNotNullOfOrNull { it.level }
+            val saved = profile?.subjects.orEmpty()
+            val items = SubjectChoice.items(role, profile?.teachingLanguage, saved)
+            val savedLevel = SubjectChoice.savedLevel(role, saved)
             _state.update {
                 it.copy(
                     role = role,
                     items = items,
-                    level = it.level ?: savedLevel?.let { level -> LevelChoice.valueOf(level.name) },
+                    level = it.level ?: savedLevel,
                 )
             }
         }
@@ -104,11 +76,7 @@ class SubjectsViewModel(
         val current = _state.value
         if (!current.canContinue) return
         _state.update { it.copy(saving = true) }
-        val level = if (current.level == LevelChoice.B2) SubjectLevel.B2 else SubjectLevel.B1
-        val subjects = current.items.filter { it.selected }.map { item ->
-            val subject = if (item.asksLevel) CatalogSubject.english(level) else item.subject
-            UserSubject(subjectId = subject.id, compulsory = item.locked)
-        }
+        val subjects = SubjectChoice.toUserSubjects(current.items, current.level)
         viewModelScope.launch {
             when (val result = repository.saveSubjects(subjects)) {
                 is OperationResult.Success -> onSaved(current.role)

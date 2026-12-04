@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.appOnboarding.presentation.subjects
 
+import com.madovygabor.maturimate.features.userProfile.domain.LevelChoice
 import kotlinx.coroutines.flow.first
 import com.madovygabor.maturimate.core.domain.error.OperationResult
 import com.madovygabor.maturimate.core.presentation.utils.snackbar.SnackbarController

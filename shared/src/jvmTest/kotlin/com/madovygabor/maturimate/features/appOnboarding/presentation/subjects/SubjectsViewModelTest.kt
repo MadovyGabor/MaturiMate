@@ -1,5 +1,6 @@
 package com.madovygabor.maturimate.features.appOnboarding.presentation.subjects
 
+import com.madovygabor.maturimate.features.userProfile.domain.LevelChoice
 import com.madovygabor.maturimate.testutil.awaitFirst
 import com.madovygabor.maturimate.testutil.awaitWithin
 import com.madovygabor.maturimate.testutil.testDbDispatcher
