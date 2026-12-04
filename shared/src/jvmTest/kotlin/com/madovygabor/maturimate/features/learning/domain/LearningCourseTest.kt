@@ -114,10 +114,22 @@ class LearningCourseTest {
     }
 
     @Test
+    fun nextStepCanScopeToASingleSubject() = runBlocking {
+        database.subjectQueries.insert(Subject(2, "MAT", "Matematika", "Matematika", "HU", null))
+        database.topicQueries.insert(Topic(20, 2, null, "Algebra", null, 1, true, null))
+        database.lesson(90, 20, 1)
+
+        assertEquals(90L, course().nextStep(subjectId = 2L).data()!!.unit.id)
+        assertNull(course(50, 51, 52, 60, 70).nextStep(subjectId = 1L).data())
+        assertEquals(90L, course(50, 51, 52, 60, 70).nextStep(subjectId = 2L).data()!!.unit.id)
+    }
+
+    @Test
     fun subjectProgressCountsPublishedUnitsBelowTheParts() = runBlocking {
         val subject = course(50, 51).subjects().data().single()
         assertEquals("HU_MJL", subject.code)
         assertEquals(1, subject.parts)
+        assertEquals(10L, subject.firstPartId)
         // 50, 51, 52, 60 and the final test 70; the hidden topic's unit 80 is not counted
         assertEquals(StepCount(done = 2, total = 5), subject.steps)
     }

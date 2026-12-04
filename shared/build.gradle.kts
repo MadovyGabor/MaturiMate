@@ -136,6 +136,8 @@ val testGroups: Map<String, List<String>> = mapOf(
         "com.madovygabor.maturimate.features.learning.presentation.Lesson*",
         "com.madovygabor.maturimate.features.learning.presentation.Test*",
         "com.madovygabor.maturimate.features.learning.presentation.SubjectList*",
+        "com.madovygabor.maturimate.features.learning.presentation.SubjectPart*",
+        "com.madovygabor.maturimate.features.learning.presentation.LearningTwoPaneScene*",
         "com.madovygabor.maturimate.features.learning.presentation.Topic*",
         "com.madovygabor.maturimate.features.learning.presentation.LearningNavigationTest",
     ),

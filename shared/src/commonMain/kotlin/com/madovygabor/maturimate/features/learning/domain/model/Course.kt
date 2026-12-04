@@ -45,6 +45,8 @@ data class SubjectProgress(
     /** The big parts of the subject (its root topics). */
     val parts: Int,
     val steps: StepCount,
+    /** The first big part (root topic) of the subject; null when it has none. */
+    val firstPartId: Long? = null,
 )
 
 /** The lessons and the tests of a subject or a part, counted apart (a test is a mini, topic or final test). */

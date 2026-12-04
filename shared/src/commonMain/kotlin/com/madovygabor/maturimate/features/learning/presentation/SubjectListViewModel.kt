@@ -24,7 +24,10 @@ sealed interface SubjectListUiState {
     data object Failed : SubjectListUiState
 }
 
-/** The subjects tab: the user's subjects, each with the progress in the installed content. */
+/**
+ * The subjects tab: the user's subjects, each with the progress in the installed content. Which subject is open
+ * lives in the back stack of `LearningNavigation`, not here.
+ */
 class SubjectListViewModel(
     private val profileRepository: UserProfileRepository,
     private val course: LearningCourse,
@@ -58,13 +61,15 @@ class SubjectListViewModel(
                 .mapNotNull { CatalogSubject.byId(it.subjectId) }
                 .sortedBy { it.ordinal }
                 .distinct()
-            _state.value = when (val installed = course.subjects()) {
-                is OperationResult.Success -> SubjectListUiState.Ready(
-                    subjects.map { subject -> SubjectCard(subject, installed.data.firstOrNull { it.subjectId == subject.id }) }
+            when (val installed = course.subjects()) {
+                is OperationResult.Success -> _state.value = SubjectListUiState.Ready(
+                    subjects.map { subject ->
+                        SubjectCard(subject, installed.data.firstOrNull { it.subjectId == subject.id })
+                    }
                 )
                 // keep what is shown when a later read fails
                 is OperationResult.Error ->
-                    if (_state.value is SubjectListUiState.Ready) _state.value else SubjectListUiState.Failed
+                    if (_state.value !is SubjectListUiState.Ready) _state.value = SubjectListUiState.Failed
             }
         }
     }

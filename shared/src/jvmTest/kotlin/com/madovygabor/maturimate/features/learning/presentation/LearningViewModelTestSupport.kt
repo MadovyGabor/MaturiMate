@@ -48,12 +48,16 @@ abstract class LearningViewModelTestBase {
     private val dbDispatcher = testDbDispatcher()
     protected val content = ContentRepositoryImpl({ database }, dbDispatcher)
 
-    protected fun course(completed: Set<Long> = emptySet(), fails: Boolean = false) = LearningCourse(
+    protected fun course(completed: Set<Long> = emptySet(), fails: Boolean = false) =
+        course(fails) { completed }
+
+    /** A course whose completed units are read anew on every read. */
+    protected fun course(fails: Boolean = false, completed: () -> Set<Long>) = LearningCourse(
         content,
         object : ProgressRepository by unsupported<ProgressRepository>() {
             override suspend fun unitProgress(): OperationResult<List<UnitProgress>, LearningError> =
                 if (fails) OperationResult.Error(LearningError.DATABASE_ERROR)
-                else OperationResult.Success(completed.map {
+                else OperationResult.Success(completed().map {
                     UnitProgress(it, UnitProgressStatus.COMPLETED, Instant.fromEpochMilliseconds(0), Instant.fromEpochMilliseconds(1))
                 })
         },
