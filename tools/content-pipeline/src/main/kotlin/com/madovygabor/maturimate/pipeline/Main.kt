@@ -87,7 +87,9 @@ private fun loadValidContent(root: File): ContentSet {
     if (!root.isDirectory) fail("Content folder not found: ${root.absolutePath}", code = 2)
     val loader = ContentLoader(root)
     val content = loader.load()
-    val errors = ContentValidator(loader::relative).validate(content)
+    val validator = ContentValidator(loader::relative)
+    val errors = validator.validate(content)
+    validator.warnings.forEach { System.err.println("Warning: $it") }
     if (errors.isNotEmpty()) {
         fail("${errors.size} problem(s), nothing was written:\n" + errors.joinToString("\n") { "  - $it" })
     }

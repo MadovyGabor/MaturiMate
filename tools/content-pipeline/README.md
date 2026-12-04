@@ -74,6 +74,13 @@ A complete example is the test fixture `src/test/resources/content-valid/`.
 * Texts use only `**bold**`, `*italic*` and `[[n]]` gap markers. Only the text of a lesson (pages and boxes) may also have lists, see below; a list in a task is an error.
 * Files named `*_private.json` are never read.
 
+## Warnings
+
+Warnings are printed as `Warning: …` and never stop an export or an import:
+
+* A topic `description` longer than 80 characters, or starting with an ordinal ("1. tétel").
+* A step (lesson or test) `title` that starts with its type (`Mini teszt`, `Blokk-teszt`, `Záró teszt`, `Mini test`, `Blokkový test`, `Záverečný test`, case-insensitive, followed by `:`, `-` or the end) or contains the group separator ` · `. The app shows the type as a chip and the group above the step; see `content/AGENTS.md`, "Step titles and where text is shown". (The app still strips such prefixes with a temporary shim.)
+
 ## Lesson files (pages and boxes)
 
 A lesson (`SUMMARY` unit) is one Markdown file: front matter, then the text. The format uses well-known syntax, so any Markdown editor shows it sensibly.

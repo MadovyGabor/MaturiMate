@@ -31,6 +31,46 @@ class ContentValidatorTest {
     }
 
     @Test
+    fun longOrOrdinalTopicDescriptionIsOnlyAWarning() {
+        fun described(text: String?) = valid.copy(
+            topics = valid.topics.mapIndexed { i, t -> if (i == 0) t.copy(file = t.file.copy(description = text)) else t },
+        )
+        val validator = ContentValidator()
+        assertEquals(emptyList(), validator.validate(described("Hasonlat és metafora")))
+        assertEquals(emptyList(), validator.warnings)
+        assertEquals(emptyList(), validator.validate(described("1. tétel, nyelvtani rész: " + "x".repeat(60))))
+        assertEquals(2, validator.warnings.size)
+        assertTrue(validator.warnings.any { "ordinal" in it })
+        assertTrue(validator.warnings.any { "characters" in it })
+    }
+
+    private fun titled(title: String) = valid.copy(
+        summaries = valid.summaries.map { it.copy(title = title) },
+        practices = valid.practices.map { if (it.file.learningUnitId == 101L) it.copy(file = it.file.copy(title = title)) else it },
+    )
+
+    @Test
+    fun stepTitleWithTypeOrGroupPrefixIsOnlyAWarning() {
+        val validator = ContentValidator()
+        listOf(
+            "Mini teszt: a kommunikáció folyamata", "mini test: komunikácia", "Blokk-teszt", "Blokk teszt - Irodalom",
+            "Záró teszt", "Blokkový test", "Záverečný test: celok", "Minitest",
+        ).forEach { title ->
+            assertEquals(emptyList(), validator.validate(titled(title)), title)
+            assertTrue(validator.warnings.any { "starts with the step type" in it && "unit 100" in it }, "no type warning for $title")
+        }
+        assertEquals(emptyList(), validator.validate(titled("Ókori kultúrák · Mini teszt: az ókor kultúrái")))
+        assertTrue(validator.warnings.any { "contains \" · \"" in it })
+    }
+
+    @Test
+    fun normalStepTitlesDoNotWarn() {
+        val validator = ContentValidator()
+        listOf("A kommunikáció folyamata", "Mini tesztek és feladatok", "Blokkdiagram", "Záróvizsga felkészülés", "Hasonlat és metafora")
+            .forEach { assertEquals(emptyList(), validator.validate(titled(it)), it); assertEquals(emptyList(), validator.warnings, it) }
+    }
+
+    @Test
     fun summaryFrontMatterAndTextAreRead() {
         val summary = valid.summaries.single()
         assertEquals(100, summary.learningUnitId)

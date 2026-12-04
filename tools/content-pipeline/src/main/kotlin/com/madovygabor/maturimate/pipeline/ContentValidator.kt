@@ -9,9 +9,14 @@ import java.io.File
 class ContentValidator(private val describe: (File) -> String = { it.path }) {
 
     private val errors = mutableListOf<String>()
+    private val warningList = mutableListOf<String>()
+
+    /** Remarks of the last [validate] that do not stop anything, for example a topic description too long for its card. */
+    val warnings: List<String> get() = warningList.toList()
 
     fun validate(content: ContentSet): List<String> {
         errors.clear()
+        warningList.clear()
         errors += content.readErrors
 
         checkCatalogues(content)
@@ -51,11 +56,37 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
         }
     }
 
+    /** A topic description is read on a small card: one short sentence, no ordinal ("1. tétel") in front. */
+    private fun checkTopicDescriptionStyle(where: String, description: String?) {
+        if (description == null) return
+        if (description.length > TOPIC_DESCRIPTION_WARN_LENGTH) {
+            warningList += "$where: description is ${description.length} characters; keep it to $TOPIC_DESCRIPTION_WARN_LENGTH or fewer so it reads well on a card"
+        }
+        if (ORDINAL_PREFIX.containsMatchIn(description)) {
+            warningList += "$where: description starts with an ordinal (\"${description.take(20)}\"); leave the number out"
+        }
+    }
+
+    /**
+     * The app shows the type of a step as a chip and the group above its cards, so the title of a step must not
+     * repeat them (content guide, "Step titles and where text is shown"). Only a warning: the app still strips them.
+     */
+    private fun checkStepTitleStyle(where: String, unitId: Long, title: String) {
+        val prefix = STEP_TYPE_PREFIX.find(title.trim())?.value
+        if (prefix != null) {
+            warningList += "$where (unit $unitId): step title \"$title\" starts with the step type (\"$prefix\"); the app shows the type as a chip, so leave it out of the title"
+        }
+        if (title.contains(STEP_GROUP_SEPARATOR)) {
+            warningList += "$where (unit $unitId): step title \"$title\" contains \"$STEP_GROUP_SEPARATOR\"; the group (sub-topic) is shown by the app above the step, so do not write it into the title"
+        }
+    }
+
     private fun checkTopics(content: ContentSet) {
         content.topics.forEach { t ->
             val where = describe(File(t.folder, "topic.json"))
             length(where, "title", t.file.title, 150)
             length(where, "description", t.file.description, 500)
+            checkTopicDescriptionStyle(where, t.file.description)
         }
         // order_index is unique among siblings (uq_topic_parent_order, uq_topic_root_order)
         content.topics.groupBy { it.parentTopicId to it.subjectId }.values.forEach { siblings ->
@@ -193,6 +224,7 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
         content.summaries.forEach { u ->
             val where = describe(u.source)
             length(where, "title", u.title, 200)
+            checkStepTitleStyle(where, u.learningUnitId, u.title)
             if (u.pages.isEmpty()) error(where, "a SUMMARY unit needs text")
             if (u.pages.size > MAX_PAGES) error(where, "at most $MAX_PAGES pages")
             u.pages.forEachIndexed { index, page ->
@@ -214,6 +246,7 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
             val u = p.file
             val where = describe(p.source)
             length(where, "title", u.title, 200)
+            checkStepTitleStyle(where, u.learningUnitId, u.title)
             positive(where, "estimated_minutes", u.estimatedMinutes)
             positive(where, "round_size", u.roundSize)
             if (u.xpReward < 0) error(where, "xp_reward cannot be negative")
@@ -311,6 +344,14 @@ class ContentValidator(private val describe: (File) -> String = { it.path }) {
     }
 
     companion object {
+        const val TOPIC_DESCRIPTION_WARN_LENGTH = 80
+        private val ORDINAL_PREFIX = Regex("""^\s*\d+\s*\.\s*\S+""")
+        /** A step title starting with its type (Hungarian or Slovak), alone or followed by ':', '-' or an en dash. */
+        private val STEP_TYPE_PREFIX = Regex(
+            """^(?:mini\s*teszt|mini\s*test|blokk-?\s*teszt|blokkový\s+test|blokový\s+test|záró\s+teszt|záverečný\s+test)(?=\s*(?:[:\-–]|$))""",
+            RegexOption.IGNORE_CASE,
+        )
+        private const val STEP_GROUP_SEPARATOR = " · "
         /** Child rows get ids `task_id * 100 + position`, so a task has at most 99 of each. */
         const val MAX_CHILD_ROWS = 99
         const val MAX_PAGES = 50
