@@ -1,5 +1,8 @@
 package com.madovygabor.maturimate.features.learning.presentation
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -119,15 +124,18 @@ internal fun TopicPathScreen(
         }
         val jumpToCurrent: () -> Unit = {
             scope.launch {
-                val info = listState.layoutInfo
-                val viewport = info.viewportEndOffset - info.viewportStartOffset
-                val sizes = info.visibleItemsInfo.filter { it.index > 0 }.map { it.size }
-                val itemSize = info.visibleItemsInfo.firstOrNull { it.index == scrollTarget }?.size
-                    ?: if (sizes.isEmpty()) 0 else sizes.sum() / sizes.size
-                // a negative offset leaves room above the item: the current step ends up in the middle of the list
-                val offset = -((viewport - itemSize) / 2).coerceAtLeast(0)
-                if (motion.reduced) listState.scrollToItem(scrollTarget, offset)
-                else listState.animateScrollToItem(scrollTarget, offset)
+                if (motion.reduced) {
+                    val info = listState.layoutInfo
+                    val viewport = info.viewportEndOffset - info.viewportStartOffset
+                    val sizes = info.visibleItemsInfo.filter { it.index > 0 }.map { it.size }
+                    val itemSize = info.visibleItemsInfo.firstOrNull { it.index == scrollTarget }?.size
+                        ?: if (sizes.isEmpty()) 0 else sizes.sum() / sizes.size
+                    // a negative offset leaves room above the item: the current step ends up in the middle of the list
+                    val offset = -((viewport - itemSize) / 2).coerceAtLeast(0)
+                    listState.scrollToItem(scrollTarget, offset)
+                } else {
+                    smoothScrollToCentered(listState, scrollTarget)
+                }
             }
         }
         // the group of a step is a field of the content; a path with no group at all has plain dividers
@@ -196,6 +204,44 @@ internal fun TopicPathScreen(
                     .focusRing(CircleShape),
             )
         }
+    }
+}
+
+private suspend fun smoothScrollToCentered(listState: LazyListState, targetIndex: Int) {
+    listState.scroll {
+        var prevProgress = 0f
+        animate(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        ) { value, _ ->
+            val remaining = remainingOffsetToCenter(listState.layoutInfo, targetIndex)
+            val denom = 1f - prevProgress
+            val fraction = if (denom > 1e-4f) ((value - prevProgress) / denom).coerceIn(0f, 1f) else 1f
+            prevProgress = value
+            if (remaining != 0f) {
+                scrollBy(remaining * fraction)
+            }
+        }
+    }
+}
+
+private fun remainingOffsetToCenter(info: LazyListLayoutInfo, targetIndex: Int): Float {
+    val visible = info.visibleItemsInfo
+    if (visible.isEmpty()) return 0f
+    val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+    val targetItem = visible.firstOrNull { it.index == targetIndex }
+    if (targetItem != null) {
+        val itemCenter = targetItem.offset + targetItem.size / 2f
+        return itemCenter - viewportCenter
+    }
+    val avgSize = visible.map { it.size }.average().toFloat().coerceAtLeast(1f)
+    val first = visible.first()
+    val last = visible.last()
+    return if (targetIndex < first.index) {
+        (targetIndex - first.index) * avgSize + (first.offset - viewportCenter)
+    } else {
+        (targetIndex - last.index) * avgSize + (last.offset + last.size - viewportCenter)
     }
 }
 

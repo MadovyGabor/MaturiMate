@@ -656,10 +656,11 @@
     <string name="signup_app_why">Ebből a telefonból fiókot csinálunk: a haladásod elmentjük, és másik telefonon is folytathatod.</string>
     <string name="signup_app_code_title">Erősítsd meg az e-mailt</string>
     <string name="signup_app_code_sent">Elküldtük a 6 jegyű kódot ide: %1$s. A kód megadása után a haladásod a fiókodba kerül. Nézd meg a levélszemetet is.</string>
-    <string name="learning_search_placeholder">Téma vagy kulcsszó keresése…</string>
+    <string name="learning_search_placeholder">Téma vagy kulcsszó…</string>
     <string name="learning_search_clear">Keresés törlése</string>
     <string name="learning_search_empty">Nincs találat.</string>
     <string name="learning_search_open">Keresés a témák között</string>
     <string name="learning_search_close">Keresés bezárása</string>
+    <string name="learning_search_hint">Írj be legalább 2 karaktert a kereséshez…</string>
     <string name="learning_ring_description">%1$d / %2$d lépés kész</string>
 </resources>

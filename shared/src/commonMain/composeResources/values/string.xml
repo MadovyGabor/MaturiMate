@@ -682,10 +682,11 @@
     <string name="signup_app_why">Z tohto telefónu urobíme tvoj účet: pokrok sa uloží a môžeš pokračovať aj na inom telefóne.</string>
     <string name="signup_app_code_title">Potvrď e-mail</string>
     <string name="signup_app_code_sent">Poslali sme 6-miestny kód na adresu %1$s. Po jeho zadaní sa tvoj pokrok uloží do účtu. Pozri aj priečinok so spamom.</string>
-    <string name="learning_search_placeholder">Hľadať tému alebo kľúčové slovo…</string>
+    <string name="learning_search_placeholder">Téma alebo kľúčové slovo…</string>
     <string name="learning_search_clear">Vymazať vyhľadávanie</string>
     <string name="learning_search_empty">Žiadne výsledky.</string>
     <string name="learning_search_open">Hľadať v témach</string>
     <string name="learning_search_close">Zavrieť vyhľadávanie</string>
+    <string name="learning_search_hint">Zadaj aspoň 2 znaky na vyhľadávanie…</string>
     <string name="learning_ring_description">%1$d z %2$d krokov hotových</string>
 </resources>

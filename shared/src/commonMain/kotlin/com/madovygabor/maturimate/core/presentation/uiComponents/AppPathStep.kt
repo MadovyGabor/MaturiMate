@@ -1,6 +1,12 @@
 package com.madovygabor.maturimate.core.presentation.uiComponents
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -39,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
@@ -301,11 +308,51 @@ private fun PathNode(style: PathStepStyle, state: PathStepState, size: Dp, halo:
     }
     // a halo around the current step, so it stands out by shape as well as by color
     Box(
-        modifier = if (state == PathStepState.CURRENT) {
-            Modifier.size(size + halo).clip(shape).background(colors.primaryContainer)
-        } else Modifier.size(size),
+        modifier = Modifier.size(if (state == PathStepState.CURRENT) size + halo else size),
         contentAlignment = Alignment.Center,
     ) {
+        if (state == PathStepState.CURRENT) {
+            val reduced = MaterialTheme.motion.reduced
+            val haloScale: Float
+            val haloAlpha: Float
+            if (reduced) {
+                haloScale = 1f
+                haloAlpha = 0.85f
+            } else {
+                val infiniteTransition = rememberInfiniteTransition(label = "currentStepHalo")
+                val animatedScale by infiniteTransition.animateFloat(
+                    initialValue = 0.94f,
+                    targetValue = 1.08f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "haloScale",
+                )
+                val animatedAlpha by infiniteTransition.animateFloat(
+                    initialValue = 0.55f,
+                    targetValue = 0.95f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "haloAlpha",
+                )
+                haloScale = animatedScale
+                haloAlpha = animatedAlpha
+            }
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        scaleX = haloScale
+                        scaleY = haloScale
+                        alpha = haloAlpha
+                    }
+                    .clip(shape)
+                    .background(colors.primaryContainer),
+            )
+        }
         Surface(
             modifier = Modifier.size(size),
             shape = shape,

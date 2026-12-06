@@ -32,7 +32,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.madovygabor.maturimate.core.presentation.theme.extendedColors
 import com.madovygabor.maturimate.core.presentation.theme.extendedTypography
-import com.madovygabor.maturimate.core.presentation.theme.focusRing
 import com.madovygabor.maturimate.core.presentation.theme.layout
 import maturimate.shared.generated.resources.Res
 import maturimate.shared.generated.resources.password_hide
@@ -101,7 +100,6 @@ fun AppTextField(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .focusRing(MaterialTheme.shapes.medium)
             .let { base ->
                 if (type != null || stateDesc != null) {
                     base.semantics {

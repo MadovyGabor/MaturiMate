@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.LayoutDirection
 
 /**
@@ -32,13 +34,14 @@ fun Modifier.focusRing(shape: Shape): Modifier {
     val ringColor = MaterialTheme.extendedColors.focusRing
     val ringWidth = MaterialTheme.layout.borderThick
     val ringGap = MaterialTheme.layout.borderThick
+    val inputMode = LocalInputModeManager.current.inputMode
     var focused by remember { mutableStateOf(false) }
 
     return this
         .onFocusChanged { focused = it.hasFocus }
         .drawWithContent {
             drawContent()
-            if (!focused) return@drawWithContent
+            if (!focused || inputMode != InputMode.Keyboard) return@drawWithContent
 
             val strokePx = ringWidth.toPx()
             val expand = ringGap.toPx() + strokePx / 2f
