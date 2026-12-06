@@ -18,7 +18,7 @@ Kotlin Multiplatform app (Android and desktop JVM) with Compose Multiplatform: a
 
 ## How we work
 
-- **Plan first, code second.** For anything beyond a small fix, write a short plan and wait for the owner's approval before writing code.
+- **Plan first, code second.** Never write or edit application code until you have written a plan and the owner has explicitly approved it and told you to start implementing (even for small fixes or partial approvals).
 - **Small steps.** One roadmap step per change. Update the roadmap checkbox when a step is done.
 - **Record decisions.** When the owner decides something lasting, add a short entry to `content/DECISIONS.md` (what and why). Mark replaced entries instead of deleting them.
 - **Branches:** never commit to `main`. Use `feat/…`, `fix/…`, `docs/…`, `chore/…`. Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`, `ci:`, `chore:`).
